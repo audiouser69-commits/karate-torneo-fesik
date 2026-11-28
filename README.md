@@ -142,7 +142,7 @@ Ogni categoria ha un numero, che compare anche sul tabellone TV. Le categorie co
 
 ![Tabellone con recuperi](docs/img/scheda-tabellone.jpg)
 
-Mostra turni, recuperi o girone con punteggi e vincitori. Cliccando un incontro da disputare lo si carica nell'Incontro live. Un risultato già registrato si può annullare, se il turno successivo non è stato giocato. Il tabellone si può stampare.
+Mostra turni, recuperi o girone con punteggi e vincitori. Il punteggio è in Ippon: ½ indica un Waza-ari (es. 2½). Cliccando un incontro da disputare lo si carica nell'Incontro live. Un risultato già registrato si può annullare, se il turno successivo non è stato giocato. Il tabellone si può stampare.
 
 ## Incontro live: kumite
 
@@ -247,7 +247,7 @@ Si configura tutto dalla scheda **Account e online**, una volta sola. I siti dei
 
 La pagina si apre da qualsiasi telefono, senza installare nulla, e ha tre sezioni:
 
-- **Live:** un riquadro per tatami, con incontro in corso, grafica in onda o prossimi incontri.
+- **Live:** un riquadro per tatami, con incontro in corso (un punteggio per atleta e le penalità, come sul televisore), grafica in onda o prossimi incontri.
 - **Categorie:** con ricerca per atleta o società.
 - **Medagliere.**
 
@@ -316,5 +316,7 @@ npm run dist:mac   # pacchetti macOS Apple Silicon e Intel
 | `.github/workflows/release.yml` | Compilazione Windows/Mac e pubblicazione della release |
 
 Per una nuova versione: aggiorna `version` in `package.json`, poi **Actions → Build e release → Run workflow**.
+
+Dopo ogni aggiornamento del programma premi **Aggiorna pagina live** nella scheda Account e online, così anche la pagina pubblica usa la nuova versione.
 
 Librerie incluse: [SheetJS](https://sheetjs.com/) (Excel), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (QR code).

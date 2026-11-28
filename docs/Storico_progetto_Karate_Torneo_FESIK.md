@@ -74,3 +74,11 @@ Basta allegare questo file e lo zip dei sorgenti a una nuova chat e scrivere cos
 - Codice su GitHub: https://github.com/audiouser69-commits/karate-torneo-fesik (privato)
 - Le release si generano con GitHub Actions (`.github/workflows/release.yml`, avvio manuale da Actions > "Build e release" > Run workflow): compila Windows e Mac (Mac con firma ad-hoc) e pubblica la release con il numero di versione di `package.json`.
 - Release v1.3.0: https://github.com/audiouser69-commits/karate-torneo-fesik/releases/tag/v1.3.0
+
+## Aggiornamento 28/11 – versione 1.3.1
+
+- Pubblicata su GitHub (README) la spiegazione completa del software con 20 immagini.
+- Corretta la pagina live: un solo punteggio per atleta come sul tabellone TV ("+ WAZA-ARI" per il mezzo punto), penalità JOGAI/ATENAI/MUBOBI in colonna, lato SHIRO allineato a destra. Prima mostrava "Ippon - Waza-ari" su ogni lato e sembrava un doppio punteggio.
+- Tabelloni delle categorie (programma e sito): punteggio in Ippon con ½ per il Waza-ari.
+- Aggiornati guide PDF, guida di installazione Mac e release v1.3.1.
+- Per applicare la correzione al sito: installare la 1.3.1 e premere "Aggiorna pagina live" (la chiave Netlify è solo sul PC di Emilio).
