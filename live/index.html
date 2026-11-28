@@ -17,9 +17,16 @@ main{padding:12px;max-width:980px;margin:0 auto}
 .live .sides{display:grid;grid-template-columns:1fr auto 1fr}
 .side{padding:12px 14px}.side.aka{background:linear-gradient(160deg,#e3342b,#b4160f);color:#fff}.side.shiro{background:#fff}
 .side .n{font-weight:800;font-size:16px}.side .c{font-size:12px;opacity:.8}
-.side .sc{font-size:40px;font-weight:900;margin-top:4px;font-variant-numeric:tabular-nums}
-.side .pen{font-size:11px;font-weight:700;margin-top:4px}.side .pen span{background:rgba(0,0,0,.15);padding:2px 6px;border-radius:5px;margin-right:4px}
-.side.shiro .pen span{background:#eef0f4}
+.side .sc{font-size:52px;font-weight:900;line-height:1;margin-top:8px;font-variant-numeric:tabular-nums}
+.side.shiro{text-align:right}
+.side.shiro .wz{margin-left:auto}
+.side .wz{display:table;line-height:1.2;font-size:10px;font-weight:800;letter-spacing:.08em;background:#ffd60a;color:#111;border-radius:4px;padding:2px 5px;margin-top:4px}
+.side .pen{display:flex;flex-direction:column;gap:3px;margin-top:8px;font-size:11px;font-weight:800}
+.side.shiro .pen{align-items:flex-end}
+.side .pen span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.side .pen b{display:inline-block;min-width:20px;text-align:center;padding:1px 4px;border-radius:4px;background:rgba(0,0,0,.18)}
+.side.shiro .pen b{background:#eef0f4}
+.side .pen b.on{background:#ffd60a;color:#111}
 .clock{background:#111;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:8px 12px;min-width:92px}
 .clock b{font-size:28px;font-variant-numeric:tabular-nums}.clock small{font-size:10px;letter-spacing:.12em;color:#9ca3af}
 .win{background:#fef3c7;padding:8px 14px;font-weight:700}
@@ -107,7 +114,7 @@ function mountInfos(el) {
   if (!window.InfoScreen) return;
   el.querySelectorAll('[data-info]').forEach(st => { const d = data.live[st.dataset.info]; if (d && d.info) infoStops[st.dataset.info] = InfoScreen.mount(st, d.info); });
 }
-function pens(s) { return ['JOGAI', 'ATENAI', 'MUBOBI'].map(l => { const n = s[l.toLowerCase()] || 0; return `<span style="${n ? 'background:#ffd60a;color:#111' : ''}">${l} ${n}</span>`; }).join(''); }
+function pens(s, right) { return ['JOGAI', 'ATENAI', 'MUBOBI'].map(l => { const n = s[l.toLowerCase()] || 0, b = `<b class="${n ? 'on' : ''}">${n}</b>`; return `<span>${right ? b + l : l + b}</span>`; }).join(''); }
 function liveView() {
   const L = (data && data.live) || {};
   const keys = Object.keys(L).sort();
@@ -121,8 +128,8 @@ function liveView() {
     if (d.mode === 'kumite' || d.mode === 'flags') {
       let t = d.timeLeft; if (d.running && recv[k]) t -= Date.now() - recv[k];
       const center = d.mode === 'kumite' ? `<div class="clock"><b data-clock="${k}">${fmt(t)}</b><small>${d.phase === 'encho' ? 'ENCHO-SEN' : d.running ? 'HAJIME' : 'YAME'}</small></div>` : '<div class="clock"><b>KATA</b><small>BANDIERINE</small></div>';
-      const sc = s => d.mode === 'kumite' ? `${s.ippon} - ${s.wazaari}` : (d.flagsShown ? (s === d.aka ? d.flags.aka : d.flags.shiro) : '');
-      body = `<div class="sides"><div class="side aka"><div class="n">${esc(d.aka.name)}</div><div class="c">${esc(d.aka.club)}</div><div class="sc">${sc(d.aka)}</div><div class="pen">${d.mode === 'kumite' ? pens(d.aka) : ''}</div></div>${center}<div class="side shiro"><div class="n">${esc(d.shiro.name)}</div><div class="c">${esc(d.shiro.club)}</div><div class="sc">${sc(d.shiro)}</div><div class="pen">${d.mode === 'kumite' ? pens(d.shiro) : ''}</div></div></div>`
+      const sc = s => d.mode === 'kumite' ? `${s.ippon}${s.wazaari ? '<span class="wz">+ WAZA-ARI</span>' : ''}` : (d.flagsShown ? (s === d.aka ? d.flags.aka : d.flags.shiro) : '');
+      body = `<div class="sides"><div class="side aka"><div class="n">${esc(d.aka.name)}</div><div class="c">${esc(d.aka.club)}</div><div class="sc">${sc(d.aka)}</div><div class="pen">${d.mode === 'kumite' ? pens(d.aka) : ''}</div></div>${center}<div class="side shiro"><div class="n">${esc(d.shiro.name)}</div><div class="c">${esc(d.shiro.club)}</div><div class="sc">${sc(d.shiro)}</div><div class="pen">${d.mode === 'kumite' ? pens(d.shiro, true) : ''}</div></div></div>`
         + (d.winner ? `<div class="win">🏁 ${d.winner === 'draw' ? 'Hikiwake' : 'Vince ' + esc(d[d.winner].name)} ${d.decision ? '· ' + esc(d.decision) : ''}</div>` : '');
     } else if (d.mode === 'kata') {
       body = `<div style="padding:14px"><div style="font-size:20px;font-weight:800">${esc(d.athlete)}</div><div class="muted">${esc(d.club)}</div>${d.show === 'score' && d.total != null ? `<div style="font-size:34px;font-weight:900;margin-top:6px">${d.dq ? 'Squalifica' : Number(d.total).toFixed(1)}</div><div class="muted">Voti: ${(d.scores || []).map(Number).map(x => x.toFixed(1)).join(' · ')}</div>` : '<div class="muted" style="margin-top:6px">In esecuzione…</div>'}</div>`;
@@ -145,7 +152,7 @@ function catsList() {
   return `<input id="f" placeholder="Cerca categoria, atleta o società…" value="${esc(filter)}"><div class="card list">${list.map(c => `<div class="r" data-c="${c.id}"><span><span class="pill ${c.discipline}">${c.discipline}</span> <b>#${c.num}</b> ${esc(c.name)} <span class="muted">(${c.count})</span></span>${stPill(c)}</div>`).join('') || '<div class="empty">Nessuna categoria</div>'}</div>`;
 }
 function mbox(m) {
-  const sa = m.sc && m.sc[2] !== 'bye' ? `${Math.floor(m.sc[0] / 2)}-${m.sc[0] % 2}` : '', ss = m.sc && m.sc[2] !== 'bye' ? `${Math.floor(m.sc[1] / 2)}-${m.sc[1] % 2}` : '';
+  const pt = v => Math.floor(v / 2) + (v % 2 ? '½' : ''); const sa = m.sc && m.sc[2] !== 'bye' ? pt(m.sc[0]) : '', ss = m.sc && m.sc[2] !== 'bye' ? pt(m.sc[1]) : '';
   return `<div class="m"><div class="a ${m.w === 'aka' ? 'w' : ''}"><span>${nm(m.a)}<span class="club">${m.a ? esc(m.a.c) : ''}</span></span><span>${sa}</span></div><div class="s ${m.w === 'shiro' ? 'w' : ''}"><span>${nm(m.s)}<span class="club">${m.s ? esc(m.s.c) : ''}</span></span><span>${ss}</span></div></div>`;
 }
 function catView(c) {

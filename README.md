@@ -6,13 +6,13 @@
 
 ## Download
 
-Ultima versione: **[v1.3.0](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/tag/v1.3.0)**
+Ultima versione: **[v1.3.1](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/tag/v1.3.1)**
 
 | Sistema | File |
 | --- | --- |
-| Windows 10/11 | [KarateTorneoFESIK_Windows_v1.3.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.0/KarateTorneoFESIK_Windows_v1.3.0.zip) |
-| Mac con chip Apple (M1–M4) | [KarateTorneoFESIK_Mac_AppleSilicon_v1.3.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.0/KarateTorneoFESIK_Mac_AppleSilicon_v1.3.0.zip) |
-| Mac con processore Intel | [KarateTorneoFESIK_Mac_Intel_v1.3.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.0/KarateTorneoFESIK_Mac_Intel_v1.3.0.zip) |
+| Windows 10/11 | [KarateTorneoFESIK_Windows_v1.3.1.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.1/KarateTorneoFESIK_Windows_v1.3.1.zip) |
+| Mac con chip Apple (M1–M4) | [KarateTorneoFESIK_Mac_AppleSilicon_v1.3.1.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.1/KarateTorneoFESIK_Mac_AppleSilicon_v1.3.1.zip) |
+| Mac con processore Intel | [KarateTorneoFESIK_Mac_Intel_v1.3.1.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.1/KarateTorneoFESIK_Mac_Intel_v1.3.1.zip) |
 
 Guide in PDF:
 [guida completa Windows](docs/Guida_Karate_Torneo_FESIK.pdf) ·

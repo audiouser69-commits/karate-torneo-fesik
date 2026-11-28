@@ -306,7 +306,7 @@ function renderTabellone() {
   $$('[data-k]').forEach(el => el.onclick = () => { S.kataSel = { catId: c.id }; show('incontro'); });
   $$('[data-tie]').forEach(el => el.onchange = () => { c.rrTie = c.rrTie || {}; c.rrTie[el.dataset.tie] = +el.value || 0; C.computeRanking(c); save(); renderTabellone(); });
 }
-function scoreTxt(m) { if (!m.result) return ['', '']; const r = m.result; if (r.decision === 'bye') return ['', '']; if (r.flags) return [r.flags.aka, r.flags.shiro]; const f = p => { const s = C.splitPts(p || 0); return s.ippon + '-' + s.wazaari; }; return [f(r.akaPts), f(r.shiroPts)]; }
+function scoreTxt(m) { if (!m.result) return ['', '']; const r = m.result; if (r.decision === 'bye') return ['', '']; if (r.flags) return [r.flags.aka, r.flags.shiro]; const f = p => { const s = C.splitPts(p || 0); return s.ippon + (s.wazaari ? '½' : ''); }; return [f(r.akaPts), f(r.shiroPts)]; }
 function decTxt(m) { const d = m.result && m.result.decision; return d && d !== 'bye' && d !== 'punti' ? d : ''; }
 function matchBox(m) {
   const [sa, ss] = scoreTxt(m);
