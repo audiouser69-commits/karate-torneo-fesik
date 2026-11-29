@@ -1,9 +1,9 @@
 **Karate Torneo FESIK** — gestione tornei di karate con regolamento FESIK.
 
 ### Download
-- **Mac Apple Silicon (M1–M4):** file `KarateTorneoFESIK_Mac_AppleSilicon_…zip`
-- **Mac Intel:** file `KarateTorneoFESIK_Mac_Intel_…zip`
-- **Windows 10/11:** file `KarateTorneoFESIK_Windows_…zip`
+- **Mac Apple Silicon (M1–M4):** `KarateTorneoFESIK_Mac_AppleSilicon.zip`
+- **Mac Intel:** `KarateTorneoFESIK_Mac_Intel.zip`
+- **Windows 10/11:** `KarateTorneoFESIK_Windows.zip`
 - Guide PDF per Windows e Mac
 
 ### Mac: primo avvio
@@ -11,6 +11,12 @@ L'app ha una firma ad-hoc ma non è autenticata da Apple. Dopo averla trascinata
 ```
 xattr -cr "/Applications/Karate Torneo FESIK.app" && codesign --force --deep -s - "/Applications/Karate Torneo FESIK.app"
 ```
+
+### Novità v1.5
+- **Sincronizzazione via internet** tra master e slave (Firebase), per i wifi che non fanno vedere i PC tra loro: sul master "Copia codice", sullo slave "Via internet".
+- In rete locale **il master pubblica sul sito i risultati e gli incontri in corso di tutti i tatami**: basta che il master abbia internet.
+- Nuove regole Firebase consigliate: `{"rules":{"tornei":{".read":true},".write":false}}` (i dati riservati non sono leggibili dal pubblico). Se le avevi già impostate, aggiornale.
+- I file da scaricare hanno ora un nome fisso, quindi i link portano sempre all'ultima versione.
 
 ### Novità v1.4
 - **PC master e PC slave in rete locale** (scheda Rete master/slave): ordine di gara, categorie, tatami e sorteggi si gestiscono sul master e si sincronizzano subito sugli slave; i risultati degli slave tornano al master. Ricerca automatica del master e PIN.

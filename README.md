@@ -6,13 +6,13 @@
 
 ## Download
 
-Ultima versione: **[v1.4.0](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/tag/v1.4.0)**
+Ultima versione: **[pagina dei download](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest)**
 
 | Sistema | File |
 | --- | --- |
-| Windows 10/11 | [KarateTorneoFESIK_Windows_v1.4.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.4.0/KarateTorneoFESIK_Windows_v1.4.0.zip) |
-| Mac con chip Apple (M1–M4) | [KarateTorneoFESIK_Mac_AppleSilicon_v1.4.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.4.0/KarateTorneoFESIK_Mac_AppleSilicon_v1.4.0.zip) |
-| Mac con processore Intel | [KarateTorneoFESIK_Mac_Intel_v1.4.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.4.0/KarateTorneoFESIK_Mac_Intel_v1.4.0.zip) |
+| Windows 10/11 | [KarateTorneoFESIK_Windows.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/KarateTorneoFESIK_Windows.zip) |
+| Mac con chip Apple (M1–M4) | [KarateTorneoFESIK_Mac_AppleSilicon.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/KarateTorneoFESIK_Mac_AppleSilicon.zip) |
+| Mac con processore Intel | [KarateTorneoFESIK_Mac_Intel.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/KarateTorneoFESIK_Mac_Intel.zip) |
 
 Guide in PDF:
 [guida completa Windows](docs/Guida_Karate_Torneo_FESIK.pdf) ·
@@ -53,7 +53,7 @@ Guide in PDF:
 | Tabellone TV | Su televisore o monitor via HDMI, a schermo intero, con segnali sonori |
 | Grafiche evento | Schermate per il pubblico con testo e figure in pixel art, programma delle fasi, QR code |
 | Risultati online | Pagina pubblica gratuita con incontri in diretta, tabelloni, classifiche e medagliere |
-| Più tatami in rete | Un PC master e più PC slave in rete locale: ordine di gara, categorie e sorteggi si gestiscono sul master e arrivano subito agli slave; i risultati tornano al master |
+| Più tatami in rete | Un PC master e più PC slave, in rete locale o via internet: ordine di gara, categorie e sorteggi si gestiscono sul master e arrivano subito agli slave; i risultati tornano al master, che pubblica sul sito per tutti |
 | Ordine di gara | Categorie spostabili con ▲ ▼ e assegnabili ai tatami |
 | Esportazione | Classifiche, incontri e categorie in Excel |
 
@@ -240,7 +240,7 @@ Podio di ogni categoria e **medagliere per società**. **Esporta Excel risultati
 
 Si configura tutto dalla scheda **Account e online**, una volta sola. I siti dei servizi si aprono in una finestra interna del programma.
 
-1. **Firebase (Google):** database dei risultati. Il programma rileva da solo l'indirizzo del database e la chiave.
+1. **Firebase (Google):** database dei risultati. Il programma rileva da solo l'indirizzo del database e la chiave. Le regole da incollare sono `{"rules":{"tornei":{".read":true},".write":false}}`: il pubblico legge solo i risultati.
 2. **Netlify:** ospita la pagina pubblica. Con un token, il programma la pubblica e restituisce link e QR code.
 
 | Incontro in diretta | Grafica in onda | Dettaglio categoria |
@@ -261,29 +261,43 @@ La pagina si apre da qualsiasi telefono, senza installare nulla, e ha tre sezion
 
 ## Più tatami: PC master e PC slave
 
-Con più tatami, un PC fa da **master** e gli altri da **slave**, collegati alla stessa rete locale (wifi o cavo del palazzetto, **anche senza internet**).
+Con più tatami, un PC fa da **master** e gli altri da **slave**. Possono collegarsi in **rete locale** (anche senza internet) oppure **via internet**.
 
-| PC master | PC slave |
+| PC master | PC slave via internet |
 | --- | --- |
-| ![Master](docs/img/rete-master.jpg) | ![Slave](docs/img/rete-slave.jpg) |
+| ![Master](docs/img/rete-master.jpg) | ![Slave](docs/img/rete-slave-internet.jpg) |
 
-**Sul master** si gestiscono atleti, categorie, **ordine di gara**, assegnazione ai tatami, sorteggi e regole. Ogni modifica arriva agli slave in pochi istanti.
+**Sul master** si gestiscono atleti, categorie, **ordine di gara**, assegnazione ai tatami, sorteggi e regole: ogni modifica arriva agli slave in pochi istanti.
 
-**Ogni slave** gestisce gli incontri del proprio tatami e manda i risultati al master, che ha sempre la situazione completa (classifiche, medagliere, esportazione).
+**Ogni slave** gestisce gli incontri del proprio tatami e manda i risultati al master. Il master ha sempre la situazione completa (classifiche, medagliere, esportazione) e **pubblica sul sito risultati e incontri in corso di tutti i tatami**: basta che solo il master abbia internet.
 
-**Come si collegano**
+**Rete locale**
 
-1. Master: scheda **Rete master/slave** → **Master** → **Avvia il master**. Compaiono l'indirizzo del PC e un **PIN** di 4 cifre.
-2. Slave: scheda **Rete master/slave** → **Slave**, nome del PC e numero di tatami.
-3. Nell'elenco **Master trovati in rete** premi **Usa questo** (oppure scrivi l'indirizzo), inserisci il PIN e premi **Collegati**.
+1. Master: scheda **Rete master/slave** → **Master** → **Avvia il master**. Compaiono indirizzo e **PIN** di 4 cifre.
+2. Slave: **Rete master/slave** → **Slave** → **Stessa rete locale**, poi nome del PC e numero di tatami.
+3. Scegli il master tra quelli **trovati in rete** (oppure scrivi l'indirizzo), inserisci il PIN e premi **Collegati**.
+
+**Via internet**: quando il wifi non permette ai PC di vedersi tra loro.
+
+1. Master: configura Firebase, poi riquadro **Via internet** → **Sincronizza anche via internet** → **Copia codice**.
+2. Slave: **Slave** → **Via internet**, incolla il codice e premi **Collegati via internet**.
+
+**Che rete usare**
+
+| Rete | I PC si vedono tra loro? | Internet per il sito |
+| --- | --- | --- |
+| Saponetta 4G/5G con SIM (consigliata) | Sì, di solito (lasciare spento l'eventuale "isolamento client") | Sì |
+| Router da viaggio collegato al wifi del centro | Sì | Sì, tramite il wifi del centro |
+| Router portato da casa, senza internet | Sì | Solo se il master esce su internet in altro modo |
+| Wifi del centro sportivo | Dipende: le reti ospiti spesso isolano i dispositivi | Sì (se non si vedono: collegamento via internet) |
 
 **Da sapere**
 
 - In "Prossimi incontri" ogni PC propone solo le categorie del proprio tatami, nell'ordine di gara deciso sul master.
 - Sugli slave le modifiche di struttura sono bloccate e una barra blu lo ricorda.
-- Se la rete cade, lo slave continua a lavorare e invia i risultati quando torna il collegamento. Alla riapertura del programma master e slave si ricollegano da soli.
-- Al primo avvio del master, Windows o macOS chiedono di consentire le connessioni in rete: rispondi **Consenti** (reti private). Si usano la porta TCP 47800 e la porta UDP 47801 per la ricerca automatica.
-- I risultati online si configurano solo sul master; ogni PC pubblica il proprio tatami e la pagina live mostra tutti i tatami insieme.
+- Se la rete cade, ogni PC continua a lavorare; lo slave invia i risultati quando torna il collegamento. Alla riapertura del programma i PC si ricollegano da soli.
+- Al primo avvio del master consenti le connessioni in rete quando il sistema lo chiede (porta TCP 47800, UDP 47801 per la ricerca automatica).
+- Il codice per il collegamento via internet contiene la chiave del database: va dato solo ai PC del torneo. I dati riservati (date di nascita, sincronizzazione) stanno in un'area del database non leggibile dal pubblico.
 
 ## Regole modificabili
 
@@ -328,7 +342,7 @@ npm run dist:mac   # pacchetti macOS Apple Silicon e Intel
 | File | Contenuto |
 | --- | --- |
 | `main.js`, `preload.js` | Finestre, file, finestra browser interna, pubblicazione su Netlify |
-| `net.js` | Rete locale master/slave: server HTTP con eventi in tempo reale, ricerca automatica via UDP |
+| `net.js` | Rete locale master/slave: server HTTP con eventi in tempo reale, ricerca automatica via UDP (la sincronizzazione via internet è in `app/app.js`, area `sync/` di Firebase) |
 | `app/core.js` | Logica di gara: import, categorie, sorteggio, recuperi, girone, kata, regole dell'incontro |
 | `app/app.js`, `app/index.html`, `app/style.css` | Interfaccia dell'operatore |
 | `app/scoreboard.html` | Tabellone per il televisore |

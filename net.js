@@ -22,8 +22,8 @@ function broadcastAddrs() {
 }
 
 class Master {
-  constructor(onCat) {
-    this.onCat = onCat; this.state = '{}'; this.version = 0; this.clients = new Map(); this.nextId = 1;
+  constructor(onCat, onLive) {
+    this.onCat = onCat; this.onLive = onLive || (() => { }); this.state = '{}'; this.version = 0; this.clients = new Map(); this.nextId = 1;
     this.server = null; this.udp = null; this.beacon = null; this.pin = ''; this.name = os.hostname(); this.tournament = '';
   }
   start({ pin, name, tournament }) {
@@ -80,6 +80,15 @@ class Master {
       this.clients.set(id, c);
       res.write('event: state\ndata: ' + JSON.stringify({ v: this.version, s: JSON.parse(this.state) }) + '\n\n');
       req.on('close', () => this.clients.delete(id));
+      return;
+    }
+    if (u.pathname === '/live' && req.method === 'POST') {
+      let body = '';
+      req.on('data', d => { body += d; if (body.length > 2e6) req.destroy(); });
+      req.on('end', () => {
+        try { const msg = JSON.parse(body); for (const c of this.clients.values()) if (c.ip === ip) c.last = Date.now(); this.onLive(msg); res.writeHead(200); res.end('{}'); }
+        catch (e) { res.writeHead(400); res.end(); }
+      });
       return;
     }
     if (u.pathname === '/cat' && req.method === 'POST') {

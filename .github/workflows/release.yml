@@ -24,7 +24,7 @@ jobs:
         run: |
           Copy-Item LEGGIMI.txt, modello_atleti.xlsx "dist/Karate Torneo FESIK-win32-x64/"
           Copy-Item live/index.html "dist/Karate Torneo FESIK-win32-x64/pagina_live_modello.html"
-          Compress-Archive -Path "dist/Karate Torneo FESIK-win32-x64" -DestinationPath "KarateTorneoFESIK_Windows_${{ env.VER }}.zip"
+          Compress-Archive -Path "dist/Karate Torneo FESIK-win32-x64" -DestinationPath "KarateTorneoFESIK_Windows.zip"
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "KarateTorneoFESIK_Windows_*.zip" }
 
@@ -45,8 +45,8 @@ jobs:
             codesign --force --deep -s - "$D/Karate Torneo FESIK.app"
             cp LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx "$D/"
           done
-          (cd "dist/Karate Torneo FESIK-darwin-arm64" && ditto -c -k --sequesterRsrc --keepParent "Karate Torneo FESIK.app" app.zip && zip -q app.zip LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx && mv app.zip "$GITHUB_WORKSPACE/KarateTorneoFESIK_Mac_AppleSilicon_${{ env.VER }}.zip")
-          (cd "dist/Karate Torneo FESIK-darwin-x64" && ditto -c -k --sequesterRsrc --keepParent "Karate Torneo FESIK.app" app.zip && zip -q app.zip LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx && mv app.zip "$GITHUB_WORKSPACE/KarateTorneoFESIK_Mac_Intel_${{ env.VER }}.zip")
+          (cd "dist/Karate Torneo FESIK-darwin-arm64" && ditto -c -k --sequesterRsrc --keepParent "Karate Torneo FESIK.app" app.zip && zip -q app.zip LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx && mv app.zip "$GITHUB_WORKSPACE/KarateTorneoFESIK_Mac_AppleSilicon.zip")
+          (cd "dist/Karate Torneo FESIK-darwin-x64" && ditto -c -k --sequesterRsrc --keepParent "Karate Torneo FESIK.app" app.zip && zip -q app.zip LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx && mv app.zip "$GITHUB_WORKSPACE/KarateTorneoFESIK_Mac_Intel.zip")
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: "KarateTorneoFESIK_Mac_*.zip" }
 

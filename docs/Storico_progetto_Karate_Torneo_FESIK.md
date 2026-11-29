@@ -91,3 +91,12 @@ Basta allegare questo file e lo zip dei sorgenti a una nuova chat e scrivere cos
 - Sugli slave le modifiche di struttura sono bloccate (barra blu). Se la rete cade, lo slave accoda i risultati e li invia al ritorno; riconnessione automatica all'avvio.
 - Scheda Categorie: ordine di gara con frecce ▲ ▼, menu Tatami per riga, filtro per tatami, numero di tatami del torneo nella scheda Torneo. "Prossimi incontri" mostra solo il tatami del PC.
 - Provato con due istanze reali del programma (master + slave) in comunicazione: sincronizzazione, PIN errato rifiutato, risultato dello slave arrivato al master, riordino del master arrivato allo slave.
+
+## Aggiornamento 29/11 – versione 1.5: via internet e pubblicazione dal master
+
+- Emilio: probabilmente si userà il wifi del centro sportivo (con internet); se si porta un router, il master deve comunque uscire su internet per il sito; ipotesi di comprare una saponetta wifi con SIM per collegare tutti i PC.
+- Rete locale: gli slave mandano al master anche il live del loro tatami (POST /live); il master pubblica su Firebase le categorie e gli incontri in corso di tutti i tatami. Gli slave non pubblicano più le categorie.
+- Nuova sincronizzazione via internet: area privata `sync/<codice torneo>` di Firebase (dati come testo JSON: base, ordine, categorie), risultati degli slave in `inbox`, presenza in `slaves`; codice di collegamento KT1-… da copiare dal master allo slave.
+- Nuove regole Firebase: `{"rules":{"tornei":{".read":true},".write":false}}`; il programma avvisa se i dati riservati sono leggibili dal pubblico.
+- Release con nomi file fissi (link /releases/latest/download/... sempre validi).
+- Provato con due istanze del programma e un finto Firebase: sincronizzazione via internet (risultato slave → master, riordino master → slave, presenza) e rete locale con pubblicazione del live dello slave da parte del master.

@@ -846,10 +846,12 @@ async function fbPatch(data) {
 let pubHash = {};
 function hashStr(t) { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; }
 async function publishAll(force) {
+  if (isSlave()) return true; // con la rete master/slave pubblica il master, per tutti i tatami
+  const all = NET.role === 'master';
   const snap = C.publicSnapshot(S), upd = { info: snap.info };
   let n = 0;
   snap.categories.forEach((c, i) => {
-    if (!myCats(S.categories[i])) return;
+    if (!all && !myCats(S.categories[i])) return;
     const h = hashStr(JSON.stringify(c));
     if (force || pubHash[c.id] !== h) { upd['categories/' + c.id] = c; upd['ver/' + c.id] = Date.now(); n++; }
   });
@@ -864,9 +866,14 @@ function liveData() {
   return d;
 }
 function publishLive(force) {
-  if (!S.firebase.enabled) return;
+  const viaMaster = isSlave() && NET.mode === 'lan';
+  if (!viaMaster && !S.firebase.enabled) return;
   const now = Date.now();
-  const doIt = () => { liveLast = Date.now(); fbPut('live/' + encodeURIComponent('tatami' + (S.tournament.tatami || '1')), liveData()); };
+  const doIt = () => {
+    liveLast = Date.now();
+    if (viaMaster) { if (NET.connected) fetch(NET.url + '/live', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KT-Pin': NET.pin }, body: JSON.stringify({ tatami: S.tournament.tatami || '?', data: liveData() }) }).catch(() => { }); return; }
+    fbPut('live/' + encodeURIComponent('tatami' + (S.tournament.tatami || '1')), liveData());
+  };
   clearTimeout(liveTimer);
   if (force || now - liveLast > 900) doIt(); else liveTimer = setTimeout(doIt, 900 - (now - liveLast));
 }
@@ -893,7 +900,7 @@ function renderOnline() {
       <li>Premi <b>Apri Firebase</b> e accedi con il tuo account Google.</li>
       <li><b>Aggiungi progetto</b> (es. “torneo-karate”, Analytics non serve).</li>
       <li>Menu <b>Build → Realtime Database → Crea database</b>, posizione <i>Belgio (europe-west1)</i>, modalità <b>bloccata</b>.</li>
-      <li>Scheda <b>Regole</b>: incolla il testo qui sotto e premi <b>Pubblica</b>.<div class="row gap" style="margin:4px 0"><code style="background:#f3f4f6;padding:3px 6px;border-radius:5px">{"rules":{".read":true,".write":false}}</code><button class="small" id="fCopyRules">Copia</button></div></li>
+      <li>Scheda <b>Regole</b>: incolla il testo qui sotto e premi <b>Pubblica</b>.<div class="row gap" style="margin:4px 0"><code style="background:#f3f4f6;padding:3px 6px;border-radius:5px">{"rules":{"tornei":{".read":true},".write":false}}</code><button class="small" id="fCopyRules">Copia</button></div></li>
       <li>Torna alla scheda <b>Dati</b> e premi <b>🔍 Rileva</b>: il programma legge l'indirizzo del database.</li>
       <li>Vai su ⚙️ <b>Impostazioni progetto → Account di servizio → Secret del database → Mostra</b>, poi di nuovo <b>🔍 Rileva</b>.</li>
     </ol>
@@ -929,7 +936,7 @@ function renderOnline() {
   const upd = () => { S.firebase.url = $('#fU').value.trim(); S.firebase.secret = $('#fS').value.trim(); S.firebase.tid = $('#fT').value.trim().replace(/[^\w\-]/g, '') || 'torneo'; S.firebase.enabled = $('#fE').checked; save(true); if (!S.firebase.enabled) setSync('off', 'disattivato'); };
   ['#fU', '#fS', '#fT', '#fE'].forEach(id => $(id).onchange = upd);
   $('#nT').onchange = e => LS.set('netlifyToken', e.target.value.trim());
-  $('#fCopyRules').onclick = () => { navigator.clipboard.writeText('{"rules":{".read":true,".write":false}}'); toast('Regole copiate: incollale nella scheda Regole'); };
+  $('#fCopyRules').onclick = () => { navigator.clipboard.writeText('{"rules":{"tornei":{".read":true},".write":false}}'); toast('Regole copiate: incollale nella scheda Regole'); };
   $('#fOpen').onclick = () => KT.webOpen({ key: 'firebase', url: 'https://console.firebase.google.com/', title: 'Firebase' });
   $('#fDetect').onclick = async () => {
     const r = await KT.webDetect('firebase');
@@ -979,43 +986,54 @@ function renderOnline() {
 // ---------------- RETE: PC MASTER / PC SLAVE ----------------
 // Il master tiene la struttura del torneo (atleti, categorie, ordine di gara, tatami, sorteggi, regole)
 // e la invia agli slave; gli slave rimandano al master i risultati delle loro categorie.
-const NET = { role: 'solo', url: '', pin: '', mpin: '', es: null, connected: false, lastHash: {}, applying: false, dirty: new Set(), err: '', masterName: '', timer: null, uiTimer: null, found: [], status: null };
+// Collegamento: rete locale (server sul master) oppure via internet (Firebase, area privata sync/).
+const NET = { role: 'solo', mode: 'lan', url: '', pin: '', mpin: '', cloudCfg: null, cloudMaster: false, es: null, connected: false, lastHash: {}, applying: false, dirty: new Set(), err: '', cloudErr: '', masterName: '', uiTimer: null, status: null, cloudSlaves: [], lastSync: 0 };
 const OWNED = ['num', 'tatami', 'name', 'athleteIds', 'discipline', 'kumiteType', 'kataFinal', 'sesso', 'ageClass', 'belt', 'weight', 'stile', 'ageMin'];
 function netInit() {
-  NET.role = LS.get('netRole') || 'solo'; NET.url = LS.get('netUrl') || ''; NET.pin = LS.get('netPin') || ''; NET.mpin = LS.get('netMasterPin') || '';
+  NET.role = LS.get('netRole') || 'solo'; NET.mode = LS.get('netMode') || 'lan'; NET.url = LS.get('netUrl') || ''; NET.pin = LS.get('netPin') || ''; NET.mpin = LS.get('netMasterPin') || '';
+  NET.cloudMaster = LS.get('netCloudMaster') === '1';
+  try { NET.cloudCfg = JSON.parse(LS.get('netCloud') || 'null'); } catch (e) { NET.cloudCfg = null; }
   KT.onNetCat && KT.onNetCat(({ id, msg }) => KT.netCatResult(id, mergeFromSlave(msg)));
+  KT.onNetLive && KT.onNetLive(msg => { if (msg && msg.data && S.firebase.enabled) fbPut('live/' + encodeURIComponent('tatami' + (msg.tatami || '?')), msg.data); });
   if (NET.role === 'master') startMaster(true);
-  if (NET.role === 'slave' && NET.url) connectSlave(NET.url, NET.pin, true);
+  if (NET.role === 'slave' && NET.mode === 'lan' && NET.url) connectSlave(NET.url, NET.pin, true);
+  if (NET.role === 'slave' && NET.mode === 'cloud' && NET.cloudCfg) cloudConnectSlave(NET.cloudCfg, true);
   setInterval(netRetry, 5000);
   updateNetStatus();
 }
-const isSlave = () => NET.role === 'slave' && !!NET.url;
-const isMaster = () => NET.role === 'master' && NET.status && NET.status.running;
+function isSlave() { return NET.role === 'slave' && (NET.mode === 'cloud' ? !!NET.cloudCfg : !!NET.url); }
 function catHash(c) { const o = Object.assign({}, c); delete o.rev; return hashStr(JSON.stringify(o)); }
 function trackCats() { // aumenta la revisione delle categorie cambiate localmente
   const changed = [];
   S.categories.forEach(c => { const h = catHash(c); if (NET.lastHash[c.id] !== h) { c.rev = (c.rev || 0) + 1; NET.lastHash[c.id] = h; changed.push(c); } });
   return changed;
 }
-function syncPayload() {
-  const t = Object.assign({}, S.tournament); delete t.tatami;
-  return { tournament: t, settings: S.settings, firebase: S.firebase, athletes: S.athletes, categories: S.categories, unassigned: S.unassigned };
-}
+function syncBase() { const t = Object.assign({}, S.tournament); delete t.tatami; return { tournament: t, settings: S.settings, firebase: S.firebase, athletes: S.athletes, unassigned: S.unassigned }; }
+function syncPayload() { return Object.assign(syncBase(), { categories: S.categories }); }
 let netSaveTimer = null;
 function netAfterSave() { clearTimeout(netSaveTimer); netSaveTimer = setTimeout(netFlush, 200); }
 function netFlush() {
   if (NET.applying) return;
-  if (NET.role === 'master' && NET.status && NET.status.running) { trackCats(); KT.netState(JSON.stringify(syncPayload()), S.tournament.name); }
-  else if (isSlave()) { trackCats().forEach(c => { if (myCats(c) || c.drawn) NET.dirty.add(c.id); }); netPushDirty(); }
+  if (NET.role === 'master') {
+    const changed = trackCats();
+    if (NET.status && NET.status.running) KT.netState(JSON.stringify(syncPayload()), S.tournament.name);
+    if (NET.cloudMaster) cloudMasterWrite(changed);
+  } else if (isSlave()) { trackCats().forEach(c => NET.dirty.add(c.id)); netPushDirty(); }
 }
 async function netPushDirty() {
   if (!isSlave() || !NET.connected) return;
   for (const id of [...NET.dirty]) {
     const c = catById(id); if (!c) { NET.dirty.delete(id); continue; }
+    const msg = { cat: c, from: { name: netName(), tatami: S.tournament.tatami } };
     try {
-      const r = await fetch(NET.url + '/cat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KT-Pin': NET.pin }, body: JSON.stringify({ cat: c, from: { name: netName(), tatami: S.tournament.tatami } }) });
-      NET.dirty.delete(id); // 200 = accettata; 409 = il master ha una versione più recente, che arriverà
-      if (r.status === 403) { NET.err = 'PIN errato'; updateNetStatus(); }
+      if (NET.mode === 'cloud') {
+        const r = await fetch(cloudUrl('inbox', NET.cloudCfg), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ msg: JSON.stringify(msg), t: Date.now() }) });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+      } else {
+        const r = await fetch(NET.url + '/cat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KT-Pin': NET.pin }, body: JSON.stringify(msg) });
+        if (r.status === 403) { NET.err = 'PIN errato'; updateNetStatus(); }
+      }
+      NET.dirty.delete(id); // inviato: il master lo applica se è più recente della sua versione
     } catch (e) { NET.connected = false; updateNetStatus(); break; }
   }
 }
@@ -1030,6 +1048,7 @@ function mergeFromSlave(msg) {
   Object.assign(mc, inc, keep, { rev: inc.rev });
   NET.lastHash[mc.id] = catHash(mc);
   save(); safeRender();
+  if (NET.cloudMaster) cloudMasterWrite([mc]);
   return { ok: true };
 }
 function applyMaster(ms) {
@@ -1050,6 +1069,7 @@ function applyMaster(ms) {
     if (S.bout) { const c = catById(S.bout.catId), m = c && C.getMatch(c, S.bout.matchId); if (!m || (m.status === 'done' && !S.bout.confirmed)) { stopClock(); S.bout = null; toast('L\'incontro caricato è stato modificato dal master'); } }
     if (S.kataSel && !catById(S.kataSel.catId)) S.kataSel = null;
   } finally { NET.applying = false; }
+  NET.lastSync = Date.now();
   save(); safeRender(); pushBoard();
 }
 function safeRender() {
@@ -1058,13 +1078,18 @@ function safeRender() {
   NET.renderPending = false; render();
 }
 setInterval(() => { if (NET.renderPending) safeRender(); }, 1500);
+
+// --- rete locale ---
 async function startMaster(auto) {
   if (!NET.mpin) { NET.mpin = String(Math.floor(1000 + Math.random() * 9000)); LS.set('netMasterPin', NET.mpin); }
   const r = await KT.netStartMaster({ pin: NET.mpin, name: LS.get('netName') || 'Master', tournament: S.tournament.name });
-  if (!r.ok) { NET.err = r.error; NET.status = null; if (!auto) modal('<h3>Impossibile avviare il master</h3><p>' + esc(r.error) + '</p>'); updateNetStatus(); return; }
-  NET.err = ''; NET.status = await KT.netStatus(); NET.lastHash = {}; netFlush(); updateNetStatus();
+  if (!r.ok) { NET.err = r.error; NET.status = null; if (!auto) modal('<h3>Impossibile avviare il master</h3><p>' + esc(r.error) + '</p>'); }
+  else { NET.err = ''; NET.status = await KT.netStatus(); }
+  NET.lastHash = {}; netFlush();
+  if (NET.cloudMaster) cloudMasterStart(true);
+  updateNetStatus();
 }
-async function stopMaster() { await KT.netStopMaster(); NET.status = null; updateNetStatus(); }
+async function stopMaster() { await KT.netStopMaster(); NET.status = null; cloudMasterStop(); updateNetStatus(); }
 async function connectSlave(url, pin, auto) {
   url = url.trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(url)) url = 'http://' + url; if (!/:\d+$/.test(url)) url += ':47800';
   disconnectSlave(true);
@@ -1075,42 +1100,148 @@ async function connectSlave(url, pin, auto) {
     if (t.status === 403) throw new Error('PIN errato');
     NET.masterName = info.name + (info.tournament ? ' · ' + info.tournament : '');
   } catch (e) {
-    NET.err = 'Collegamento non riuscito: ' + (e.message === 'Failed to fetch' ? 'master non raggiungibile' : e.message);
-    if (!auto) toast(NET.err, 4000);
-    if (auto) { NET.role = 'slave'; NET.url = url; NET.pin = pin; setTimeout(() => { if (NET.role === 'slave' && !NET.connected) connectSlave(url, pin, true); }, 5000); }
+    NET.err = 'Collegamento non riuscito: ' + (e.message === 'Failed to fetch' ? 'master non raggiungibile (stessa rete? master avviato? wifi con isolamento dei dispositivi?)' : e.message);
+    if (!auto) toast(NET.err, 5000);
+    if (auto) { NET.role = 'slave'; NET.mode = 'lan'; NET.url = url; NET.pin = pin; setTimeout(() => { if (NET.role === 'slave' && NET.mode === 'lan' && !NET.connected) connectSlave(url, pin, true); }, 5000); }
     updateNetStatus(); return false;
   }
-  NET.role = 'slave'; NET.url = url; NET.pin = pin; NET.err = '';
-  LS.set('netRole', 'slave'); LS.set('netUrl', url); LS.set('netPin', pin);
+  NET.role = 'slave'; NET.mode = 'lan'; NET.url = url; NET.pin = pin; NET.err = '';
+  LS.set('netRole', 'slave'); LS.set('netMode', 'lan'); LS.set('netUrl', url); LS.set('netPin', pin);
   const es = new EventSource(url + '/events?pin=' + encodeURIComponent(pin) + '&name=' + encodeURIComponent(netName()) + '&tatami=' + encodeURIComponent(S.tournament.tatami || ''));
   NET.es = es;
-  es.addEventListener('state', ev => { NET.connected = true; NET.err = ''; NET.lastSync = Date.now(); try { applyMaster(JSON.parse(ev.data).s); } catch (e) { console.error(e); } updateNetStatus(); netPushDirty(); });
+  es.addEventListener('state', ev => { NET.connected = true; NET.err = ''; try { applyMaster(JSON.parse(ev.data).s); } catch (e) { console.error(e); } updateNetStatus(); netPushDirty(); });
   es.onopen = () => { NET.connected = true; updateNetStatus(); };
   es.onerror = () => { NET.connected = false; updateNetStatus(); };
   updateNetStatus(); return true;
 }
 function disconnectSlave(keepRole) {
   if (NET.es) { NET.es.close(); NET.es = null; }
+  clearInterval(CLOUD.presence); CLOUD.presence = null;
   NET.connected = false;
-  if (!keepRole) { NET.role = 'solo'; NET.url = ''; LS.set('netRole', 'solo'); LS.set('netUrl', ''); }
+  if (!keepRole) { NET.role = 'solo'; NET.url = ''; NET.cloudCfg = null; LS.set('netRole', 'solo'); LS.set('netUrl', ''); LS.set('netCloud', ''); }
   updateNetStatus();
 }
+
+// --- via internet (Firebase, percorso privato sync/<codice torneo>) ---
+const CLOUD = { known: {}, base: '', order: '', inboxEs: null, poll: null, presence: null, mirror: { cats: {} }, applyT: null, slaveId: '' };
+function fbBaseUrl(u) { let b = (u || '').trim().replace(/\/+$/, ''); if (b && !/^https?:\/\//.test(b)) b = 'https://' + b; return b; }
+function cloudUrl(path, cfg) { cfg = cfg || { url: S.firebase.url, tid: S.firebase.tid, secret: S.firebase.secret }; return fbBaseUrl(cfg.url) + '/sync/' + encodeURIComponent(cfg.tid) + (path ? '/' + path : '') + '.json?auth=' + encodeURIComponent(cfg.secret || ''); }
+function cloudCode() { return 'KT1-' + btoa(unescape(encodeURIComponent(JSON.stringify({ u: S.firebase.url, t: S.firebase.tid, s: S.firebase.secret })))); }
+function parseCloudCode(code) { const m = String(code || '').trim().match(/^KT1-([A-Za-z0-9+/=]+)$/); if (!m) return null; try { const o = JSON.parse(decodeURIComponent(escape(atob(m[1])))); return o.u && o.t && o.s ? { url: o.u, tid: o.t, secret: o.s } : null; } catch (e) { return null; } }
+async function cloudReq(method, path, body, cfg) {
+  const r = await fetch(cloudUrl(path, cfg), { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status === 401 ? 'secret del database non valido' : 'HTTP ' + r.status);
+  return r.json();
+}
+async function cloudMasterStart(auto) {
+  if (!S.firebase.url || !S.firebase.secret) { NET.cloudErr = 'Configura prima Firebase nella scheda Account e online'; if (!auto) toast(NET.cloudErr, 4000); updateNetStatus(); return false; }
+  try {
+    // controllo che i dati privati non siano leggibili da chiunque
+    const pub = await fetch(fbBaseUrl(S.firebase.url) + '/sync/' + encodeURIComponent(S.firebase.tid) + '.json?shallow=true');
+    NET.cloudWarn = pub.ok ? 'Le regole del database permettono a chiunque di leggere anche i dati riservati del torneo (date di nascita). Aggiorna le regole come indicato nella scheda Account e online.' : '';
+    const data = { base: JSON.stringify(syncBase()), order: JSON.stringify(S.categories.map(c => c.id)), cats: {} };
+    S.categories.forEach(c => data.cats[c.id] = JSON.stringify(c));
+    await cloudReq('PUT', 'data', data);
+    CLOUD.known = {}; S.categories.forEach(c => CLOUD.known[c.id] = 1); CLOUD.base = data.base; CLOUD.order = data.order;
+    cloudInboxListen();
+    clearInterval(CLOUD.poll); CLOUD.poll = setInterval(cloudPollSlaves, 10000); cloudPollSlaves();
+    NET.cloudErr = ''; NET.cloudOn = true;
+  } catch (e) { NET.cloudErr = 'Via internet non attivo: ' + (e.message === 'Failed to fetch' ? 'nessuna connessione a internet' : e.message); NET.cloudOn = false; setTimeout(() => { if (NET.role === 'master' && NET.cloudMaster && !NET.cloudOn) cloudMasterStart(true); }, 15000); }
+  updateNetStatus(); if (curTab === 'rete') renderRete(); return NET.cloudOn;
+}
+function cloudMasterStop() { NET.cloudOn = false; if (CLOUD.inboxEs) { CLOUD.inboxEs.close(); CLOUD.inboxEs = null; } clearInterval(CLOUD.poll); CLOUD.poll = null; NET.cloudSlaves = []; }
+let cloudWriteQ = Promise.resolve();
+function cloudMasterWrite(changed) {
+  if (!NET.cloudOn) return;
+  const upd = {};
+  const base = JSON.stringify(syncBase()), order = JSON.stringify(S.categories.map(c => c.id));
+  if (base !== CLOUD.base) { upd.base = base; CLOUD.base = base; }
+  if (order !== CLOUD.order) { upd.order = order; CLOUD.order = order; }
+  (changed || []).forEach(c => { if (catById(c.id)) upd['cats/' + c.id] = JSON.stringify(c); });
+  const ids = new Set(S.categories.map(c => c.id));
+  Object.keys(CLOUD.known).forEach(id => { if (!ids.has(id)) { upd['cats/' + id] = null; delete CLOUD.known[id]; } });
+  S.categories.forEach(c => CLOUD.known[c.id] = 1);
+  if (!Object.keys(upd).length) return;
+  cloudWriteQ = cloudWriteQ.then(() => cloudReq('PATCH', 'data', upd)).then(() => { NET.cloudErr = ''; }).catch(e => { NET.cloudErr = 'Errore invio via internet: ' + e.message; CLOUD.base = ''; CLOUD.order = ''; updateNetStatus(); });
+}
+function cloudInboxListen() {
+  if (CLOUD.inboxEs) CLOUD.inboxEs.close();
+  const es = new EventSource(cloudUrl('inbox')); CLOUD.inboxEs = es;
+  const handle = (key, item) => {
+    if (!item || !item.msg) return;
+    try { mergeFromSlave(JSON.parse(item.msg)); } catch (e) { }
+    cloudReq('DELETE', 'inbox/' + key).catch(() => { });
+  };
+  es.addEventListener('put', ev => {
+    const m = JSON.parse(ev.data); if (!m.data) return;
+    if (m.path === '/') Object.entries(m.data).forEach(([k, v]) => handle(k, v));
+    else { const k = m.path.replace(/^\//, '').split('/')[0]; if (!m.path.slice(1).includes('/')) handle(k, m.data); }
+  });
+  es.addEventListener('patch', ev => { const m = JSON.parse(ev.data); if (m.path === '/' && m.data) Object.entries(m.data).forEach(([k, v]) => handle(k, v)); });
+  es.onerror = () => { NET.cloudErr = 'Connessione a internet interrotta, riprovo…'; updateNetStatus(); };
+  es.onopen = () => { NET.cloudErr = ''; updateNetStatus(); };
+}
+async function cloudPollSlaves() {
+  try { const d = await cloudReq('GET', 'slaves') || {}; const now = Date.now(); NET.cloudSlaves = Object.values(d).filter(x => x && now - (x.last || 0) < 90000); } catch (e) { }
+}
+async function cloudConnectSlave(cfg, auto) {
+  disconnectSlave(true);
+  try { await cloudReq('GET', 'data/order', undefined, cfg); }
+  catch (e) {
+    NET.err = 'Collegamento via internet non riuscito: ' + (e.message === 'Failed to fetch' ? 'nessuna connessione a internet' : e.message);
+    if (!auto) toast(NET.err, 5000);
+    if (auto) { NET.role = 'slave'; NET.mode = 'cloud'; NET.cloudCfg = cfg; setTimeout(() => { if (NET.role === 'slave' && NET.mode === 'cloud' && !NET.connected) cloudConnectSlave(cfg, true); }, 10000); }
+    updateNetStatus(); return false;
+  }
+  NET.role = 'slave'; NET.mode = 'cloud'; NET.cloudCfg = cfg; NET.err = ''; NET.masterName = 'via internet · torneo ' + cfg.tid;
+  LS.set('netRole', 'slave'); LS.set('netMode', 'cloud'); LS.set('netCloud', JSON.stringify(cfg));
+  CLOUD.mirror = { cats: {} };
+  const es = new EventSource(cloudUrl('data', cfg)); NET.es = es;
+  const setP = (path, val) => { // aggiorna la copia locale dei dati del master
+    const parts = path.split('/').filter(Boolean);
+    if (!parts.length) { CLOUD.mirror = Object.assign({ cats: {} }, val || {}); if (!CLOUD.mirror.cats) CLOUD.mirror.cats = {}; return; }
+    let o = CLOUD.mirror; for (let i = 0; i < parts.length - 1; i++) { if (typeof o[parts[i]] !== 'object' || !o[parts[i]]) o[parts[i]] = {}; o = o[parts[i]]; }
+    if (val === null) delete o[parts[parts.length - 1]]; else o[parts[parts.length - 1]] = val;
+  };
+  const schedule = () => { clearTimeout(CLOUD.applyT); CLOUD.applyT = setTimeout(cloudApplyMirror, 300); };
+  es.addEventListener('put', ev => { const m = JSON.parse(ev.data); setP(m.path, m.data); NET.connected = true; schedule(); });
+  es.addEventListener('patch', ev => { const m = JSON.parse(ev.data); Object.entries(m.data || {}).forEach(([k, v]) => setP((m.path === '/' ? '' : m.path) + '/' + k, v)); NET.connected = true; schedule(); });
+  es.onopen = () => { NET.connected = true; updateNetStatus(); netPushDirty(); };
+  es.onerror = () => { NET.connected = false; updateNetStatus(); };
+  CLOUD.slaveId = LS.get('netSlaveId') || ('s' + Math.random().toString(36).slice(2, 10)); LS.set('netSlaveId', CLOUD.slaveId);
+  const beat = () => cloudReq('PUT', 'slaves/' + CLOUD.slaveId, { name: netName(), tatami: S.tournament.tatami || '', last: { '.sv': 'timestamp' } }, cfg).catch(() => { });
+  clearInterval(CLOUD.presence); beat(); CLOUD.presence = setInterval(beat, 30000);
+  updateNetStatus(); return true;
+}
+function cloudApplyMirror() {
+  const mi = CLOUD.mirror; if (!mi.base || !mi.order) return;
+  try {
+    const base = JSON.parse(mi.base), order = JSON.parse(mi.order);
+    const cats = order.map(id => mi.cats[id] ? JSON.parse(mi.cats[id]) : null).filter(Boolean);
+    applyMaster(Object.assign(base, { categories: cats }));
+    updateNetStatus(); netPushDirty();
+  } catch (e) { console.error(e); }
+}
+
 function updateNetStatus() {
   const el = $('#netStatus'); if (!el) return;
   let txt = 'Rete: PC autonomo', cls = '';
-  if (NET.role === 'master') { if (NET.status && NET.status.running) { txt = 'Rete: MASTER · ' + ((NET.status.slaves || []).length) + ' slave'; cls = 'ok'; } else { txt = 'Rete: master non avviato'; cls = 'err'; } }
-  if (NET.role === 'slave') { txt = NET.connected ? 'Rete: SLAVE collegato' : 'Rete: slave · master non raggiungibile'; cls = NET.connected ? 'ok' : 'err'; }
+  if (NET.role === 'master') {
+    const lan = NET.status && NET.status.running, nS = ((NET.status && NET.status.slaves) || []).length + (NET.cloudOn ? NET.cloudSlaves.length : 0);
+    if (lan || NET.cloudOn) { txt = 'Rete: MASTER · ' + nS + ' slave' + (NET.cloudOn ? ' · internet ✓' : ''); cls = NET.cloudMaster && !NET.cloudOn ? 'err' : 'ok'; } else { txt = 'Rete: master non avviato'; cls = 'err'; }
+  }
+  if (NET.role === 'slave') { txt = NET.connected ? 'Rete: SLAVE collegato' + (NET.mode === 'cloud' ? ' (internet)' : '') : 'Rete: slave · master non raggiungibile'; cls = NET.connected ? 'ok' : 'err'; }
   el.className = 'netst ' + cls; el.textContent = txt;
 }
-setInterval(async () => { if (NET.role === 'master' && KT.netStatus) { NET.status = await KT.netStatus(); if (!NET.status.running) NET.status = null; updateNetStatus(); if (curTab === 'rete') renderRete(true); } }, 3000);
+setInterval(async () => { if (NET.role === 'master' && KT.netStatus) { const st = await KT.netStatus(); NET.status = st.running ? st : null; updateNetStatus(); if (curTab === 'rete') renderRete(true); } }, 3000);
 // blocco delle modifiche di struttura sugli slave
-const SLAVE_LOCK = { torneo: '#bImport,#bTemplate,#bGen,#bDrawAll,#bNew,#bOpen,#tName,#tDate,#tPlace,#tTatCount', atleti: '#aAdd,[data-ed]', categorie: '#cNew,#cDrawAll,[data-draw],[data-edit],[data-up],[data-down],[data-tat]', regole: 'button,input,select,textarea', tabellone: '#tDraw' };
+const SLAVE_LOCK = { torneo: '#bImport,#bTemplate,#bGen,#bDrawAll,#bNew,#bOpen,#tName,#tDate,#tPlace,#tTatCount', atleti: '#aAdd,[data-ed]', categorie: '#cNew,#cDrawAll,[data-draw],[data-edit],[data-up],[data-down],[data-tat]', regole: 'button,input,select,textarea', tabellone: '#tDraw', online: '#fU,#fS,#fT,#fE,#fTest,#fClear,#fDetect,#fOpen' };
 function applySlaveLock() {
   if (!isSlave() || !SLAVE_LOCK[curTab]) return;
   const tab = $('#tab-' + curTab);
   $$(SLAVE_LOCK[curTab], tab).forEach(e => { if (!e.classList.contains('slave-ok')) { e.disabled = true; e.title = 'Modificabile solo dal PC master'; } });
   const bar = document.createElement('div'); bar.className = 'slavebar';
-  bar.innerHTML = '🔗 Questo PC è uno <b>slave</b>: atleti, categorie, ordine di gara, sorteggi e regole si modificano sul PC master (' + esc(NET.masterName || NET.url) + ') e arrivano qui da soli.';
+  bar.innerHTML = curTab === 'online' ? '🔗 Questo PC è uno <b>slave</b>: i risultati online li pubblica il PC master per tutti i tatami.' : '🔗 Questo PC è uno <b>slave</b>: atleti, categorie, ordine di gara, sorteggi e regole si modificano sul PC master (' + esc(NET.masterName || NET.url) + ') e arrivano qui da soli.';
   tab.prepend(bar);
 }
 function renderRete(refreshOnly) {
@@ -1118,9 +1249,11 @@ function renderRete(refreshOnly) {
   if (refreshOnly && document.activeElement && el.contains(document.activeElement)) return;
   const st = NET.status || {};
   const role = NET.role;
-  const slavesTable = (st.slaves || []).length ? `<table class="t"><tr><th>PC</th><th>Tatami</th><th>Indirizzo</th><th>Collegato da</th></tr>${st.slaves.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.tatami || '—')}</td><td>${esc(x.ip)}</td><td>${new Date(x.since).toLocaleTimeString('it-IT')}</td></tr>`).join('')}</table>` : '<p class="muted">Nessuno slave collegato.</p>';
+  const slaves = (st.slaves || []).map(x => Object.assign({ via: 'rete locale' }, x)).concat(NET.cloudOn ? NET.cloudSlaves.map(x => ({ name: x.name, tatami: x.tatami, ip: '—', since: x.last, via: 'internet' })) : []);
+  const slavesTable = slaves.length ? `<table class="t"><tr><th>PC</th><th>Tatami</th><th>Collegamento</th><th>Indirizzo</th></tr>${slaves.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.tatami || '—')}</td><td>${esc(x.via)}</td><td>${esc(x.ip)}</td></tr>`).join('')}</table>` : '<p class="muted">Nessuno slave collegato.</p>';
+  const fbOk = !!(S.firebase.url && S.firebase.secret);
   el.innerHTML = `<h1>Rete: PC master e PC slave</h1>
-  <p class="muted">Con più tatami, un PC fa da <b>master</b> e gli altri da <b>slave</b>, tutti collegati alla stessa rete (wifi o cavo, anche senza internet). Sul master si gestiscono atleti, categorie, <b>ordine di gara</b>, tatami e sorteggi: ogni modifica arriva subito agli slave. Gli slave gestiscono gli incontri del proprio tatami e mandano i risultati al master.</p>
+  <p class="muted">Con più tatami, un PC fa da <b>master</b> e gli altri da <b>slave</b>. Sul master si gestiscono atleti, categorie, <b>ordine di gara</b>, tatami e sorteggi: ogni modifica arriva subito agli slave. Gli slave gestiscono gli incontri del proprio tatami e mandano i risultati al master, che pubblica sul sito i risultati di tutti i tatami.</p>
   <div class="card"><h3>Ruolo di questo PC</h3>
     <div class="row gap wrap">
       <label><input type="radio" name="role" value="solo" ${role === 'solo' ? 'checked' : ''}> PC autonomo (nessuna rete)</label>
@@ -1132,21 +1265,33 @@ function renderRete(refreshOnly) {
       <label class="f">Tatami di questo PC<input type="text" id="nTat" class="slave-ok" value="${esc(S.tournament.tatami || '')}"></label>
     </div>
   </div>
-  ${role === 'master' ? `<div class="card"><h3>Master</h3>
-    ${st.running ? `<div class="grid2"><div><div class="muted small">Indirizzo da usare sugli slave (se non lo trovano da soli)</div><div class="ipbig">${(st.ips || []).map(esc).join('<br>') || '—'}</div></div>
-      <div><div class="muted small">PIN da inserire sugli slave</div><div class="pinbig">${esc(st.pin)}</div></div></div>
-      <h3 style="margin-top:14px">Slave collegati</h3>${slavesTable}
+  ${role === 'master' ? `<div class="grid2">
+   <div class="card"><h3>1 · Stessa rete locale</h3>
+    ${st.running ? `<div class="muted small">Indirizzo da usare sugli slave (se non lo trovano da soli)</div><div class="ipbig">${(st.ips || []).map(esc).join('<br>') || '—'}</div>
+      <div class="muted small" style="margin-top:8px">PIN da inserire sugli slave</div><div class="pinbig">${esc(st.pin)}</div>
       <div class="row gap" style="margin-top:10px"><button id="nStop">⏹ Ferma il master</button><button id="nPin">Cambia PIN</button></div>`
       : `<p>${NET.err ? '<span class="pill warn">' + esc(NET.err) + '</span>' : 'Il master non è avviato.'}</p><button class="primary" id="nStart">▶ Avvia il master</button>`}
-    <p class="muted small">Al primo avvio Windows o macOS chiedono se consentire le connessioni in rete: rispondi <b>Consenti</b> (reti private).</p></div>` : ''}
+    <p class="muted small">Funziona con il wifi del centro (se i PC si vedono tra loro) o con un router portato da voi. Al primo avvio consenti le connessioni in rete quando il sistema lo chiede.</p></div>
+   <div class="card"><h3>2 · Via internet</h3>
+    <label><input type="checkbox" id="nCloud" ${NET.cloudMaster ? 'checked' : ''} ${fbOk ? '' : 'disabled'}> Sincronizza anche via internet (Firebase)</label>
+    ${!fbOk ? '<p class="muted small">Configura prima Firebase nella scheda <b>Account e online</b>.</p>' : ''}
+    ${NET.cloudMaster ? (NET.cloudOn ? `<p><span class="pill ok">attivo</span></p><div class="muted small">Codice da incollare sugli slave che si collegano via internet</div>
+      <textarea id="nCode" readonly style="min-height:70px">${esc(cloudCode())}</textarea><button class="small" id="nCopy">📋 Copia codice</button>` : `<p><span class="pill warn">${esc(NET.cloudErr || 'in avvio…')}</span></p>`) : ''}
+    ${NET.cloudWarn ? `<p class="banner">${esc(NET.cloudWarn)}</p>` : ''}
+    <p class="muted small">Utile quando il wifi del centro non permette ai PC di vedersi tra loro. Il codice contiene la chiave del database: dallo solo ai PC del torneo.</p></div>
+  </div>
+  <div class="card"><h3>Slave collegati</h3>${slavesTable}</div>` : ''}
   ${role === 'slave' ? `<div class="card"><h3>Slave</h3>
-    ${NET.url && (NET.connected || NET.es) ? `<p>${NET.connected ? '<span class="pill ok">collegato</span>' : '<span class="pill warn">in attesa del master…</span>'} al master <b>${esc(NET.masterName || NET.url)}</b> (${esc(NET.url)})${NET.lastSync ? ' · ultimo aggiornamento ' + new Date(NET.lastSync).toLocaleTimeString('it-IT') : ''}</p>
+    ${isSlave() && (NET.connected || NET.es) ? `<p>${NET.connected ? '<span class="pill ok">collegato</span>' : '<span class="pill warn">in attesa del master…</span>'} ${NET.mode === 'cloud' ? 'via internet' : 'al master <b>' + esc(NET.masterName || NET.url) + '</b> (' + esc(NET.url) + ')'}${NET.lastSync ? ' · ultimo aggiornamento ' + new Date(NET.lastSync).toLocaleTimeString('it-IT') : ''}</p>
       <p class="muted small">Risultati in attesa di invio: ${NET.dirty.size}</p><button id="nDisc">Scollega</button>`
       : `${NET.err ? '<p><span class="pill warn">' + esc(NET.err) + '</span></p>' : ''}
-      <h3>Master trovati in rete</h3><div id="nFound"><p class="muted">Ricerca in corso…</p></div>
+      <div class="row gap"><label><input type="radio" name="nmode" value="lan" ${NET.mode !== 'cloud' ? 'checked' : ''}> Stessa rete locale</label><label><input type="radio" name="nmode" value="cloud" ${NET.mode === 'cloud' ? 'checked' : ''}> Via internet (codice dal master)</label></div>
+      ${NET.mode !== 'cloud' ? `<h3>Master trovati in rete</h3><div id="nFound"><p class="muted">Ricerca in corso…</p></div>
       <div class="grid2" style="margin-top:10px"><label class="f">Indirizzo del master<input type="text" id="nUrl" value="${esc((NET.url || '').replace(/^http:\/\//, '').replace(/:47800$/, ''))}" placeholder="es. 192.168.1.10"></label>
       <label class="f">PIN del master<input type="text" id="nPinIn" value="${esc(NET.pin)}" maxlength="8"></label></div>
-      <button class="primary" id="nConn" style="margin-top:8px">🔗 Collegati</button>
+      <button class="primary" id="nConn" style="margin-top:8px">🔗 Collegati</button>`
+      : `<label class="f" style="margin-top:10px">Codice del master (scheda Rete del master → Via internet → Copia codice)<textarea id="nCodeIn" style="min-height:70px" placeholder="KT1-…"></textarea></label>
+      <button class="primary" id="nConnCloud" style="margin-top:8px">🌐 Collegati via internet</button>`}
       <p class="muted small">Collegandoti, il torneo di questo PC viene sostituito da quello del master (tranne il numero di tatami).</p>`}
   </div>` : ''}`;
   $$('input[name=role]').forEach(r => r.onchange = async () => {
@@ -1155,24 +1300,33 @@ function renderRete(refreshOnly) {
     if (NET.role === 'slave' && v !== 'slave') disconnectSlave();
     NET.role = v; LS.set('netRole', v); NET.err = ''; updateNetStatus(); renderRete();
   });
+  $$('input[name=nmode]').forEach(r => r.onchange = () => { NET.mode = r.value; LS.set('netMode', r.value); NET.err = ''; renderRete(); });
   $('#nName').onchange = e => LS.set('netName', e.target.value.trim());
-  $('#nTat').onchange = e => { S.tournament.tatami = e.target.value.trim(); save(); if (isSlave()) { connectSlave(NET.url, NET.pin); } };
+  $('#nTat').onchange = e => { S.tournament.tatami = e.target.value.trim(); save(); if (isSlave() && NET.mode === 'lan') connectSlave(NET.url, NET.pin); };
   if ($('#nStart')) $('#nStart').onclick = () => startMaster(false).then(() => renderRete());
   if ($('#nStop')) $('#nStop').onclick = () => stopMaster().then(() => renderRete());
-  if ($('#nPin')) $('#nPin').onclick = async () => { NET.mpin = String(Math.floor(1000 + Math.random() * 9000)); LS.set('netMasterPin', NET.mpin); await stopMaster(); await startMaster(false); renderRete(); toast('Nuovo PIN: ricollega gli slave'); };
-  if ($('#nDisc')) $('#nDisc').onclick = () => { disconnectSlave(true); NET.url = ''; LS.set('netUrl', ''); renderRete(); };
+  if ($('#nPin')) $('#nPin').onclick = async () => { NET.mpin = String(Math.floor(1000 + Math.random() * 9000)); LS.set('netMasterPin', NET.mpin); await KT.netStopMaster(); await startMaster(false); renderRete(); toast('Nuovo PIN: ricollega gli slave'); };
+  if ($('#nCloud')) $('#nCloud').onchange = async e => { NET.cloudMaster = e.target.checked; LS.set('netCloudMaster', NET.cloudMaster ? '1' : ''); if (NET.cloudMaster) { renderRete(); await cloudMasterStart(false); } else cloudMasterStop(); updateNetStatus(); renderRete(); };
+  if ($('#nCopy')) $('#nCopy').onclick = () => { navigator.clipboard.writeText(cloudCode()); toast('Codice copiato'); };
+  if ($('#nDisc')) $('#nDisc').onclick = () => { disconnectSlave(true); NET.url = ''; NET.cloudCfg = null; LS.set('netUrl', ''); LS.set('netCloud', ''); renderRete(); };
   if ($('#nConn')) $('#nConn').onclick = async () => {
     const u = $('#nUrl').value.trim(); if (!u) { toast('Scegli un master trovato o scrivi l\'indirizzo'); return; }
     if (S.categories.length && !(await confirmBox('Il torneo di questo PC verrà sostituito da quello del master. Continuare?'))) return;
-    if (await connectSlave(u, $('#nPinIn').value.trim())) { toast('Collegato al master'); renderRete(); }
-    else renderRete();
+    if (await connectSlave(u, $('#nPinIn').value.trim())) toast('Collegato al master');
+    renderRete();
   };
-  if (role === 'slave' && !NET.connected && !NET.es) refreshFound();
+  if ($('#nConnCloud')) $('#nConnCloud').onclick = async () => {
+    const cfg = parseCloudCode($('#nCodeIn').value); if (!cfg) { toast('Codice non valido: copialo di nuovo dal master'); return; }
+    if (S.categories.length && !(await confirmBox('Il torneo di questo PC verrà sostituito da quello del master. Continuare?'))) return;
+    if (await cloudConnectSlave(cfg)) toast('Collegato al master via internet');
+    renderRete();
+  };
+  if (role === 'slave' && NET.mode !== 'cloud' && !NET.connected && !NET.es) refreshFound();
 }
 async function refreshFound() {
   if (curTab !== 'rete' || !KT.netDiscover) return;
   const list = await KT.netDiscover(); const box = $('#nFound'); if (!box) return;
-  box.innerHTML = list.length ? list.map(m => `<div class="catrow"><span class="nm"><b>${esc(m.name)}</b> ${m.tournament ? '· ' + esc(m.tournament) : ''}<br><span class="muted small">${esc(m.ip)} · ${m.slaves} slave collegati</span></span><button class="small" data-pick="${esc(m.ip)}">Usa questo</button></div>`).join('') : '<p class="muted">Nessun master trovato finora. Controlla che il master sia avviato e sulla stessa rete, oppure scrivi il suo indirizzo qui sotto.</p>';
+  box.innerHTML = list.length ? list.map(m => `<div class="catrow"><span class="nm"><b>${esc(m.name)}</b> ${m.tournament ? '· ' + esc(m.tournament) : ''}<br><span class="muted small">${esc(m.ip)} · ${m.slaves} slave collegati</span></span><button class="small" data-pick="${esc(m.ip)}">Usa questo</button></div>`).join('') : '<p class="muted">Nessun master trovato finora. Controlla che il master sia avviato e sulla stessa rete, oppure scrivi il suo indirizzo qui sotto. Se non funziona nemmeno così, il wifi blocca i collegamenti tra PC: usa il collegamento via internet.</p>';
   $$('[data-pick]', box).forEach(b => b.onclick = () => { $('#nUrl').value = b.dataset.pick; $('#nPinIn').focus(); });
   clearTimeout(NET.uiTimer); NET.uiTimer = setTimeout(refreshFound, 2000);
 }

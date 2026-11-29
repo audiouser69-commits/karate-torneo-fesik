@@ -61,8 +61,11 @@ PIÙ TATAMI: PC MASTER E PC SLAVE (scheda Rete master/slave)
 - Gli altri da slave: scegli il master trovato in rete (o scrivi l'indirizzo), inserisci
   il PIN, "Collegati".
 - Ordine di gara, categorie, tatami e sorteggi si gestiscono sul master e arrivano subito
-  agli slave; i risultati degli slave tornano al master. Basta la stessa rete, anche
-  senza internet. Al primo avvio consenti le connessioni in rete quando il sistema lo chiede.
+  agli slave; i risultati degli slave tornano al master, che pubblica sul sito per tutti
+  (basta che il master abbia internet). Al primo avvio consenti le connessioni in rete.
+- Rete consigliata: una saponetta 4G/5G con SIM, a cui collegare tutti i PC.
+- Se il wifi non fa vedere i PC tra loro: sul master "Sincronizza anche via internet" e
+  "Copia codice"; sullo slave "Via internet", incolla il codice, "Collegati via internet".
 
 NOTE
 - I valori predefiniti seguono il Regolamento arbitrale FESIK agg. 15/02/2025.

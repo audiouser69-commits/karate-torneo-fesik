@@ -175,7 +175,7 @@ ipcMain.handle('net:startMaster', async (e, opts) => {
     const id = ++catSeq; pendingCat.set(id, resolve);
     control.webContents.send('net:catFromSlave', { id, msg });
     setTimeout(() => { if (pendingCat.has(id)) { pendingCat.delete(id); resolve({ ok: false, error: 'timeout' }); } }, 8000);
-  }));
+  }), live => { if (control) control.webContents.send('net:liveFromSlave', live); });
   try { const r = await master.start(opts); return { ok: true, ...r }; }
   catch (err) { master = null; return { ok: false, error: err.code === 'EADDRINUSE' ? 'Porta 47800 già in uso: c\'è già un master aperto su questo PC?' : err.message }; }
 });

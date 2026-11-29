@@ -27,5 +27,6 @@ contextBridge.exposeInMainWorld('api', {
   netDiscover: () => ipcRenderer.invoke('net:discover'),
   netStopDiscover: () => ipcRenderer.invoke('net:stopDiscover'),
   netCatResult: (id, result) => ipcRenderer.invoke('net:catResult', { id, result }),
-  onNetCat: (cb) => ipcRenderer.on('net:catFromSlave', (e, d) => cb(d))
+  onNetCat: (cb) => ipcRenderer.on('net:catFromSlave', (e, d) => cb(d)),
+  onNetLive: (cb) => ipcRenderer.on('net:liveFromSlave', (e, d) => cb(d))
 });
