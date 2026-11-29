@@ -26,7 +26,7 @@ jobs:
           Copy-Item live/index.html "dist/Karate Torneo FESIK-win32-x64/pagina_live_modello.html"
           Compress-Archive -Path "dist/Karate Torneo FESIK-win32-x64" -DestinationPath "KarateTorneoFESIK_Windows.zip"
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: "KarateTorneoFESIK_Windows_*.zip" }
+        with: { name: windows, path: "KarateTorneoFESIK_Windows*.zip" }
 
   mac:
     runs-on: macos-latest
