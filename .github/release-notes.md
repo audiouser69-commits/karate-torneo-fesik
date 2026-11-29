@@ -12,6 +12,11 @@ L'app ha una firma ad-hoc ma non è autenticata da Apple. Dopo averla trascinata
 xattr -cr "/Applications/Karate Torneo FESIK.app" && codesign --force --deep -s - "/Applications/Karate Torneo FESIK.app"
 ```
 
+### Novità v1.4
+- **PC master e PC slave in rete locale** (scheda Rete master/slave): ordine di gara, categorie, tatami e sorteggi si gestiscono sul master e si sincronizzano subito sugli slave; i risultati degli slave tornano al master. Ricerca automatica del master e PIN.
+- **Ordine di gara**: categorie spostabili con ▲ ▼ e assegnazione del tatami dall'elenco; ogni PC propone solo gli incontri del proprio tatami.
+- Dopo l'installazione premi **Aggiorna pagina live** nella scheda Account e online.
+
 ### Novità v1.3.1
 - Pagina live: un solo punteggio per atleta come sul tabellone TV, con "+ WAZA-ARI"; penalità JOGAI / ATENAI / MUBOBI in colonna
 - Tabelloni delle categorie: punteggio in Ippon (½ = Waza-ari)
