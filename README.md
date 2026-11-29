@@ -6,13 +6,13 @@
 
 ## Download
 
-Ultima versione: **[v1.3.1](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/tag/v1.3.1)**
+Ultima versione: **[v1.4.0](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/tag/v1.4.0)**
 
 | Sistema | File |
 | --- | --- |
-| Windows 10/11 | [KarateTorneoFESIK_Windows_v1.3.1.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.1/KarateTorneoFESIK_Windows_v1.3.1.zip) |
-| Mac con chip Apple (M1–M4) | [KarateTorneoFESIK_Mac_AppleSilicon_v1.3.1.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.1/KarateTorneoFESIK_Mac_AppleSilicon_v1.3.1.zip) |
-| Mac con processore Intel | [KarateTorneoFESIK_Mac_Intel_v1.3.1.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.3.1/KarateTorneoFESIK_Mac_Intel_v1.3.1.zip) |
+| Windows 10/11 | [KarateTorneoFESIK_Windows_v1.4.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.4.0/KarateTorneoFESIK_Windows_v1.4.0.zip) |
+| Mac con chip Apple (M1–M4) | [KarateTorneoFESIK_Mac_AppleSilicon_v1.4.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.4.0/KarateTorneoFESIK_Mac_AppleSilicon_v1.4.0.zip) |
+| Mac con processore Intel | [KarateTorneoFESIK_Mac_Intel_v1.4.0.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/download/v1.4.0/KarateTorneoFESIK_Mac_Intel_v1.4.0.zip) |
 
 Guide in PDF:
 [guida completa Windows](docs/Guida_Karate_Torneo_FESIK.pdf) ·
@@ -34,7 +34,7 @@ Guide in PDF:
 11. [Grafiche evento per il pubblico](#grafiche-evento-per-il-pubblico)
 12. [Classifiche ed esportazione](#classifiche-ed-esportazione)
 13. [Risultati online e pagina per il pubblico](#risultati-online-e-pagina-per-il-pubblico)
-14. [Più tatami](#più-tatami)
+14. [Più tatami: PC master e PC slave](#più-tatami-pc-master-e-pc-slave)
 15. [Regole modificabili](#regole-modificabili)
 16. [Salvataggi](#salvataggi)
 17. [Note e limiti](#note-e-limiti)
@@ -53,6 +53,8 @@ Guide in PDF:
 | Tabellone TV | Su televisore o monitor via HDMI, a schermo intero, con segnali sonori |
 | Grafiche evento | Schermate per il pubblico con testo e figure in pixel art, programma delle fasi, QR code |
 | Risultati online | Pagina pubblica gratuita con incontri in diretta, tabelloni, classifiche e medagliere |
+| Più tatami in rete | Un PC master e più PC slave in rete locale: ordine di gara, categorie e sorteggi si gestiscono sul master e arrivano subito agli slave; i risultati tornano al master |
+| Ordine di gara | Categorie spostabili con ▲ ▼ e assegnabili ai tatami |
 | Esportazione | Classifiche, incontri e categorie in Excel |
 
 Funziona anche senza internet: la rete serve solo per i risultati online.
@@ -117,7 +119,7 @@ L'età si calcola alla data della gara. Dopo l'import il programma segnala le ri
 | Kumite | Classe d'età · sesso · gruppo cinture · categoria di peso; tipo di incontro dalla classe (Nihon fino a 13 anni, Sanbon dai 14) |
 | Kata | Classe d'età · sesso · gruppo cinture · stile |
 
-Ogni categoria ha un numero, che compare anche sul tabellone TV. Le categorie con meno di 2 atleti sono evidenziate. Con il pulsante ✏️ si può:
+L'elenco è l'**ordine di gara**: le categorie vengono chiamate dall'alto verso il basso. Si spostano con le frecce ▲ ▼ e si assegnano a un tatami dal menu di ogni riga. Ogni categoria ha un numero, che compare anche sul tabellone TV. Le categorie con meno di 2 atleti sono evidenziate. Con il pulsante ✏️ si può:
 
 - rinominare la categoria e cambiare il tipo di kumite o il numero di finalisti del kata;
 - **unirla a un'altra** categoria;
@@ -257,13 +259,31 @@ La pagina si apre da qualsiasi telefono, senza installare nulla, e ha tre sezion
 - **Netlify (piano Free):** 300 crediti al mese, 15 per pubblicazione. Basta pubblicare la pagina una volta: i risultati poi si aggiornano da soli.
 - Se si supera un limite il servizio si ferma, senza addebiti.
 
-## Più tatami
+## Più tatami: PC master e PC slave
 
-1. Prepara il torneo su un PC e assegna ogni categoria a un tatami (✏️ → Tatami assegnato).
-2. Salva il torneo su file e aprilo sugli altri PC.
-3. Su ogni PC imposta il proprio numero di tatami, con lo stesso database online.
+Con più tatami, un PC fa da **master** e gli altri da **slave**, collegati alla stessa rete locale (wifi o cavo del palazzetto, **anche senza internet**).
 
-Ogni PC pubblica le proprie categorie e il proprio incontro: la pagina live mostra tutti i tatami insieme.
+| PC master | PC slave |
+| --- | --- |
+| ![Master](docs/img/rete-master.jpg) | ![Slave](docs/img/rete-slave.jpg) |
+
+**Sul master** si gestiscono atleti, categorie, **ordine di gara**, assegnazione ai tatami, sorteggi e regole. Ogni modifica arriva agli slave in pochi istanti.
+
+**Ogni slave** gestisce gli incontri del proprio tatami e manda i risultati al master, che ha sempre la situazione completa (classifiche, medagliere, esportazione).
+
+**Come si collegano**
+
+1. Master: scheda **Rete master/slave** → **Master** → **Avvia il master**. Compaiono l'indirizzo del PC e un **PIN** di 4 cifre.
+2. Slave: scheda **Rete master/slave** → **Slave**, nome del PC e numero di tatami.
+3. Nell'elenco **Master trovati in rete** premi **Usa questo** (oppure scrivi l'indirizzo), inserisci il PIN e premi **Collegati**.
+
+**Da sapere**
+
+- In "Prossimi incontri" ogni PC propone solo le categorie del proprio tatami, nell'ordine di gara deciso sul master.
+- Sugli slave le modifiche di struttura sono bloccate e una barra blu lo ricorda.
+- Se la rete cade, lo slave continua a lavorare e invia i risultati quando torna il collegamento. Alla riapertura del programma master e slave si ricollegano da soli.
+- Al primo avvio del master, Windows o macOS chiedono di consentire le connessioni in rete: rispondi **Consenti** (reti private). Si usano la porta TCP 47800 e la porta UDP 47801 per la ricerca automatica.
+- I risultati online si configurano solo sul master; ogni PC pubblica il proprio tatami e la pagina live mostra tutti i tatami insieme.
 
 ## Regole modificabili
 
@@ -308,6 +328,7 @@ npm run dist:mac   # pacchetti macOS Apple Silicon e Intel
 | File | Contenuto |
 | --- | --- |
 | `main.js`, `preload.js` | Finestre, file, finestra browser interna, pubblicazione su Netlify |
+| `net.js` | Rete locale master/slave: server HTTP con eventi in tempo reale, ricerca automatica via UDP |
 | `app/core.js` | Logica di gara: import, categorie, sorteggio, recuperi, girone, kata, regole dell'incontro |
 | `app/app.js`, `app/index.html`, `app/style.css` | Interfaccia dell'operatore |
 | `app/scoreboard.html` | Tabellone per il televisore |

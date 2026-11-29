@@ -127,3 +127,13 @@ kbd{background:#374151;border-radius:4px;padding:0 5px;color:#fff;font-family:Co
 .airbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .airbar .big{font-size:16px;padding:11px 18px}
 .prow input[data-pt]{flex:0 0 90px!important}
+
+.catrow .ord{font-weight:800;color:#111;width:34px;text-align:right}
+.catrow .updown{display:flex;flex-direction:column;gap:1px}
+.catrow .updown button{padding:0 6px;line-height:1.2;font-size:11px}
+.catrow .tat select{padding:3px 5px;margin-left:3px}
+.slavebar{background:#eef4ff;border:1px solid #bfd3ff;color:#1e3a8a;border-radius:9px;padding:9px 12px;margin-bottom:12px;font-size:13px}
+.netst{font-size:12px;padding:6px 8px;border-radius:6px;background:#232a38;color:#8b93a7}
+.netst.ok{color:#93c5fd}.netst.err{color:#fca5a5}
+.pinbig{font-size:34px;font-weight:800;letter-spacing:.2em;font-variant-numeric:tabular-nums}
+.ipbig{font-size:22px;font-weight:700}

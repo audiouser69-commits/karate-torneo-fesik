@@ -19,5 +19,13 @@ contextBridge.exposeInMainWorld('api', {
   openExternal: (u) => ipcRenderer.invoke('openExternal', u),
   webOpen: (o) => ipcRenderer.invoke('web:open', o),
   webDetect: (k) => ipcRenderer.invoke('web:detect', k),
-  netlifyDeploy: (o) => ipcRenderer.invoke('netlify:deploy', o)
+  netlifyDeploy: (o) => ipcRenderer.invoke('netlify:deploy', o),
+  netStartMaster: (o) => ipcRenderer.invoke('net:startMaster', o),
+  netStopMaster: () => ipcRenderer.invoke('net:stopMaster'),
+  netState: (json, tournament) => ipcRenderer.send('net:state', { json, tournament }),
+  netStatus: () => ipcRenderer.invoke('net:status'),
+  netDiscover: () => ipcRenderer.invoke('net:discover'),
+  netStopDiscover: () => ipcRenderer.invoke('net:stopDiscover'),
+  netCatResult: (id, result) => ipcRenderer.invoke('net:catResult', { id, result }),
+  onNetCat: (cb) => ipcRenderer.on('net:catFromSlave', (e, d) => cb(d))
 });

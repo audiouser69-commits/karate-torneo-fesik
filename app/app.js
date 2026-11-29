@@ -52,6 +52,7 @@ function save(skipPublish) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { KT.autosaveWrite && KT.autosaveWrite(JSON.stringify(S)); }, 400);
   if (!skipPublish) publishAllDebounced();
+  if (typeof netAfterSave === 'function') netAfterSave();
 }
 function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms || 2200); }
 function modal(html, buttons) {
@@ -77,7 +78,7 @@ function show(tab) {
   render();
 }
 $$('#nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
-function render() { ({ torneo: renderTorneo, atleti: renderAtleti, categorie: renderCategorie, tabellone: renderTabellone, incontro: renderIncontro, classifiche: renderClassifiche, grafiche: renderGrafiche, online: renderOnline, regole: renderRegole })[curTab](); }
+function render() { ({ torneo: renderTorneo, atleti: renderAtleti, categorie: renderCategorie, tabellone: renderTabellone, incontro: renderIncontro, classifiche: renderClassifiche, grafiche: renderGrafiche, online: renderOnline, rete: renderRete, regole: renderRegole })[curTab](); applySlaveLock(); }
 
 // ---------------- TORNEO ----------------
 function renderTorneo() {
@@ -90,7 +91,8 @@ function renderTorneo() {
     <label class="f">Nome torneo<input type="text" id="tName" value="${esc(t.name)}"></label>
     <label class="f">Data gara (per calcolo età)<input type="date" id="tDate" value="${esc(t.date)}"></label>
     <label class="f">Luogo<input type="text" id="tPlace" value="${esc(t.place)}"></label>
-    <label class="f">Tatami di questo PC<input type="text" id="tTatami" value="${esc(t.tatami)}"></label>
+    <label class="f">Tatami di questo PC<input type="text" id="tTatami" class="slave-ok" value="${esc(t.tatami)}"></label>
+    <label class="f">Numero di tatami del torneo<input type="number" min="1" max="12" id="tTatCount" value="${esc(t.tatamiCount || 1)}"></label>
   </div>
   <div class="card">
     <h3>1 · Importa gli atleti</h3>
@@ -120,7 +122,7 @@ function renderTorneo() {
     </div>
   </div>`;
   const bind = (id, k) => $(id).onchange = e => { S.tournament[k] = e.target.value; save(); };
-  bind('#tName', 'name'); bind('#tDate', 'date'); bind('#tPlace', 'place'); bind('#tTatami', 'tatami');
+  bind('#tName', 'name'); bind('#tDate', 'date'); bind('#tPlace', 'place'); bind('#tTatami', 'tatami'); bind('#tTatCount', 'tatamiCount');
   $('#bImport').onclick = importExcel;
   $('#bTemplate').onclick = async () => { const p = await KT.saveTemplate(); if (p) toast('Modello salvato'); };
   $('#bGen').onclick = generate;
@@ -209,23 +211,30 @@ function catBadge(c) {
 function formatLabel(c) {
   return ({ recupero: 'Eliminazione diretta con recupero', eliminazione: 'Eliminazione diretta (3° pari merito)', girone: "Girone all'italiana", finale: 'Finale diretta', unico: 'Atleta unico', 'kata-punteggio': 'Kata a punteggio', vuota: '—' })[c.format] || 'da sorteggiare';
 }
+function tatamiCount() { return Math.max(1, +S.tournament.tatamiCount || 1, ...S.categories.map(c => +c.tatami || 0)); }
 function renderCategorie() {
-  const list = S.categories.filter(c => catFilter === 'tutte' || c.discipline === catFilter || (catFilter === 'singoli' && c.athleteIds.length < 2));
+  const list = S.categories.filter(c => catFilter === 'tutte' || c.discipline === catFilter || (catFilter === 'singoli' && c.athleteIds.length < 2) || (catFilter.startsWith('t:') && String(c.tatami || '') === catFilter.slice(2)));
+  const nT = tatamiCount();
+  const tatOpts = sel => `<option value="">—</option>` + Array.from({ length: nT }, (_, i) => `<option value="${i + 1}" ${String(sel) === String(i + 1) ? 'selected' : ''}>${i + 1}</option>`).join('');
   $('#tab-categorie').innerHTML = `
   <div class="row between"><h1>Categorie (${S.categories.length})</h1>
-  <div class="row gap"><select id="cF"><option value="tutte">Tutte</option><option value="kata">Solo Kata</option><option value="kumite">Solo Kumite</option><option value="singoli">Con meno di 2 atleti</option></select>
+  <div class="row gap"><select id="cF"><option value="tutte">Tutte</option><option value="kata">Solo Kata</option><option value="kumite">Solo Kumite</option><option value="singoli">Con meno di 2 atleti</option>${Array.from({ length: nT }, (_, i) => `<option value="t:${i + 1}">Solo tatami ${i + 1}</option>`).join('')}<option value="t:">Senza tatami</option></select>
   <button id="cNew">+ Nuova categoria</button><button id="cDrawAll" class="primary">🎲 Sorteggia tutte</button></div></div>
+  <p class="muted small">L'elenco è l'<b>ordine di gara</b>: le categorie vengono chiamate dall'alto verso il basso. Spostale con ▲ ▼ e assegna il tatami dal menu. Con più PC in rete, le modifiche fatte sul master arrivano subito agli slave.</p>
   ${S.categories.length ? '' : '<div class="hint">Importa gli atleti e premi “Genera categorie” nella scheda Torneo.</div>'}
-  <div class="catlist">${list.map(c => `
+  <div class="catlist">${list.map(c => { const pos = S.categories.indexOf(c) + 1; return `
     <div class="catrow ${c.athleteIds.length < 2 ? 'single' : ''}">
+      <span class="ord" title="Posizione nell'ordine di gara">${pos}°</span>
+      <span class="updown"><button class="small ghost" data-up="${c.id}" title="Sposta su">▲</button><button class="small ghost" data-down="${c.id}" title="Sposta giù">▼</button></span>
       <span class="num">#${c.num}</span>
       <span class="pill ${c.discipline}">${c.discipline}</span>
-      <span class="nm"><b>${esc(c.name)}</b><br><span class="muted small">${c.athleteIds.length} atleti · ${formatLabel(c)}${c.tatami ? ' · Tatami ' + esc(c.tatami) : ''}</span></span>
+      <span class="nm"><b>${esc(c.name)}</b><br><span class="muted small">${c.athleteIds.length} atleti · ${formatLabel(c)}</span></span>
+      <label class="small muted tat">Tatami <select data-tat="${c.id}">${tatOpts(c.tatami || '')}</select></label>
       ${catBadge(c)}
-      <button class="small" data-open="${c.id}">Apri</button>
+      <button class="small slave-ok" data-open="${c.id}">Apri</button>
       <button class="small" data-draw="${c.id}">🎲 Sorteggio</button>
       <button class="small" data-edit="${c.id}">✏️</button>
-    </div>`).join('')}</div>`;
+    </div>`; }).join('')}</div>`;
   $('#cF').value = catFilter; $('#cF').onchange = e => { catFilter = e.target.value; renderCategorie(); };
   $('#cDrawAll').onclick = drawAll;
   $('#cNew').onclick = () => editCategory(null);
@@ -236,6 +245,10 @@ function renderCategorie() {
     C.drawCategory(c, byId, S.settings); save(); S.selCat = c.id; show('tabellone');
   });
   $$('[data-edit]').forEach(b => b.onclick = () => editCategory(b.dataset.edit));
+  const move = (id, d) => { const i = S.categories.findIndex(c => c.id === id), j = i + d; if (j < 0 || j >= S.categories.length) return; [S.categories[i], S.categories[j]] = [S.categories[j], S.categories[i]]; save(); renderCategorie(); };
+  $$('[data-up]').forEach(b => b.onclick = () => move(b.dataset.up, -1));
+  $$('[data-down]').forEach(b => b.onclick = () => move(b.dataset.down, 1));
+  $$('[data-tat]').forEach(sl => sl.onchange = () => { catById(sl.dataset.tat).tatami = sl.value; save(); toast(sl.value ? 'Categoria assegnata al tatami ' + sl.value : 'Tatami tolto'); });
 }
 async function editCategory(id) {
   const isNew = !id;
@@ -275,7 +288,7 @@ async function editCategory(id) {
   if (isNew) S.categories.push(c);
   renumber(); save(); render();
 }
-function renumber() { S.categories.forEach((c, i) => c.num = i + 1); }
+function renumber() { let max = Math.max(0, ...S.categories.map(c => c.num || 0)); S.categories.forEach(c => { if (!c.num) c.num = ++max; }); }
 // filtro elenco atleti nel modale
 document.addEventListener('input', e => { if (e.target.id === 'kQ') { const q = C.strip(e.target.value); $$('#kL label').forEach(l => l.style.display = l.dataset.q.includes(q) ? '' : 'none'); } });
 
@@ -429,10 +442,10 @@ function renderIncontro() {
 function fmtTime(ms) { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function nextMatches(n) {
   const out = [];
-  S.categories.filter(c => c.drawn && c.matches).forEach(c => c.matches.filter(m => m.status === 'pending' && m.aka && m.shiro).sort((a, b) => (a.type === 'rep') - (b.type === 'rep') || a.round - b.round || a.idx - b.idx).forEach(m => out.push({ c, m })));
+  S.categories.filter(c => c.drawn && c.matches && myCats(c)).forEach(c => c.matches.filter(m => m.status === 'pending' && m.aka && m.shiro).sort((a, b) => (a.type === 'rep') - (b.type === 'rep') || a.round - b.round || a.idx - b.idx).forEach(m => out.push({ c, m })));
   return out.slice(0, n);
 }
-function kataPending() { return S.categories.filter(c => c.format === 'kata-punteggio' && c.status !== 'conclusa'); }
+function kataPending() { return S.categories.filter(c => c.format === 'kata-punteggio' && c.status !== 'conclusa' && myCats(c)); }
 async function loadNext() {
   if (S.bout && S.bout.running) { toast('Ferma prima il tempo'); return; }
   if (S.bout && S.bout.winner && !S.bout.confirmed && !(await confirmBox('Il risultato non è stato registrato. Passare comunque al prossimo?'))) return;
@@ -962,6 +975,208 @@ function renderOnline() {
   $('#fClear').onclick = async () => { if (!(await confirmBox('Cancellare dal database online i dati di questo torneo?'))) return; upd(); try { const r = await fetch(fbUrl(''), { method: 'DELETE' }); pubHash = {}; toast(r.ok ? 'Dati online cancellati' : 'Errore ' + r.status); } catch (e) { toast('Errore di rete'); } };
 }
 
+
+// ---------------- RETE: PC MASTER / PC SLAVE ----------------
+// Il master tiene la struttura del torneo (atleti, categorie, ordine di gara, tatami, sorteggi, regole)
+// e la invia agli slave; gli slave rimandano al master i risultati delle loro categorie.
+const NET = { role: 'solo', url: '', pin: '', mpin: '', es: null, connected: false, lastHash: {}, applying: false, dirty: new Set(), err: '', masterName: '', timer: null, uiTimer: null, found: [], status: null };
+const OWNED = ['num', 'tatami', 'name', 'athleteIds', 'discipline', 'kumiteType', 'kataFinal', 'sesso', 'ageClass', 'belt', 'weight', 'stile', 'ageMin'];
+function netInit() {
+  NET.role = LS.get('netRole') || 'solo'; NET.url = LS.get('netUrl') || ''; NET.pin = LS.get('netPin') || ''; NET.mpin = LS.get('netMasterPin') || '';
+  KT.onNetCat && KT.onNetCat(({ id, msg }) => KT.netCatResult(id, mergeFromSlave(msg)));
+  if (NET.role === 'master') startMaster(true);
+  if (NET.role === 'slave' && NET.url) connectSlave(NET.url, NET.pin, true);
+  setInterval(netRetry, 5000);
+  updateNetStatus();
+}
+const isSlave = () => NET.role === 'slave' && !!NET.url;
+const isMaster = () => NET.role === 'master' && NET.status && NET.status.running;
+function catHash(c) { const o = Object.assign({}, c); delete o.rev; return hashStr(JSON.stringify(o)); }
+function trackCats() { // aumenta la revisione delle categorie cambiate localmente
+  const changed = [];
+  S.categories.forEach(c => { const h = catHash(c); if (NET.lastHash[c.id] !== h) { c.rev = (c.rev || 0) + 1; NET.lastHash[c.id] = h; changed.push(c); } });
+  return changed;
+}
+function syncPayload() {
+  const t = Object.assign({}, S.tournament); delete t.tatami;
+  return { tournament: t, settings: S.settings, firebase: S.firebase, athletes: S.athletes, categories: S.categories, unassigned: S.unassigned };
+}
+let netSaveTimer = null;
+function netAfterSave() { clearTimeout(netSaveTimer); netSaveTimer = setTimeout(netFlush, 200); }
+function netFlush() {
+  if (NET.applying) return;
+  if (NET.role === 'master' && NET.status && NET.status.running) { trackCats(); KT.netState(JSON.stringify(syncPayload()), S.tournament.name); }
+  else if (isSlave()) { trackCats().forEach(c => { if (myCats(c) || c.drawn) NET.dirty.add(c.id); }); netPushDirty(); }
+}
+async function netPushDirty() {
+  if (!isSlave() || !NET.connected) return;
+  for (const id of [...NET.dirty]) {
+    const c = catById(id); if (!c) { NET.dirty.delete(id); continue; }
+    try {
+      const r = await fetch(NET.url + '/cat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KT-Pin': NET.pin }, body: JSON.stringify({ cat: c, from: { name: netName(), tatami: S.tournament.tatami } }) });
+      NET.dirty.delete(id); // 200 = accettata; 409 = il master ha una versione più recente, che arriverà
+      if (r.status === 403) { NET.err = 'PIN errato'; updateNetStatus(); }
+    } catch (e) { NET.connected = false; updateNetStatus(); break; }
+  }
+}
+function netRetry() { if (isSlave() && NET.dirty.size) netPushDirty(); }
+function netName() { return LS.get('netName') || ('PC tatami ' + (S.tournament.tatami || '?')); }
+function mergeFromSlave(msg) {
+  const inc = msg && msg.cat; if (!inc) return { ok: false, error: 'vuoto' };
+  const mc = catById(inc.id); if (!mc) return { ok: false, error: 'categoria inesistente sul master' };
+  if ((inc.rev || 0) <= (mc.rev || 0)) return { ok: false, error: 'il master ha una versione più recente' };
+  const keep = {}; OWNED.forEach(k => { if (k in mc) keep[k] = mc[k]; });
+  Object.keys(mc).forEach(k => delete mc[k]);
+  Object.assign(mc, inc, keep, { rev: inc.rev });
+  NET.lastHash[mc.id] = catHash(mc);
+  save(); safeRender();
+  return { ok: true };
+}
+function applyMaster(ms) {
+  NET.applying = true;
+  try {
+    const tat = S.tournament.tatami;
+    S.tournament = Object.assign({}, ms.tournament, { tatami: tat });
+    S.settings = ms.settings || S.settings; S.firebase = Object.assign({}, S.firebase, ms.firebase || {});
+    S.athletes = ms.athletes || []; S.unassigned = ms.unassigned || [];
+    const local = {}; S.categories.forEach(c => local[c.id] = c);
+    S.categories = (ms.categories || []).map(mc => {
+      const lc = local[mc.id];
+      if (lc && (lc.rev || 0) > (mc.rev || 0)) { OWNED.forEach(k => { if (k in mc) lc[k] = mc[k]; }); return lc; } // risultato locale non ancora confermato
+      return mc;
+    });
+    NET.lastHash = {}; S.categories.forEach(c => NET.lastHash[c.id] = catHash(c));
+    reindex();
+    if (S.bout) { const c = catById(S.bout.catId), m = c && C.getMatch(c, S.bout.matchId); if (!m || (m.status === 'done' && !S.bout.confirmed)) { stopClock(); S.bout = null; toast('L\'incontro caricato è stato modificato dal master'); } }
+    if (S.kataSel && !catById(S.kataSel.catId)) S.kataSel = null;
+  } finally { NET.applying = false; }
+  save(); safeRender(); pushBoard();
+}
+function safeRender() {
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes((document.activeElement || {}).tagName);
+  if (typing || !$('#modal').classList.contains('hidden') || (curTab === 'incontro' && S.bout && S.bout.running)) { NET.renderPending = true; return; }
+  NET.renderPending = false; render();
+}
+setInterval(() => { if (NET.renderPending) safeRender(); }, 1500);
+async function startMaster(auto) {
+  if (!NET.mpin) { NET.mpin = String(Math.floor(1000 + Math.random() * 9000)); LS.set('netMasterPin', NET.mpin); }
+  const r = await KT.netStartMaster({ pin: NET.mpin, name: LS.get('netName') || 'Master', tournament: S.tournament.name });
+  if (!r.ok) { NET.err = r.error; NET.status = null; if (!auto) modal('<h3>Impossibile avviare il master</h3><p>' + esc(r.error) + '</p>'); updateNetStatus(); return; }
+  NET.err = ''; NET.status = await KT.netStatus(); NET.lastHash = {}; netFlush(); updateNetStatus();
+}
+async function stopMaster() { await KT.netStopMaster(); NET.status = null; updateNetStatus(); }
+async function connectSlave(url, pin, auto) {
+  url = url.trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(url)) url = 'http://' + url; if (!/:\d+$/.test(url)) url += ':47800';
+  disconnectSlave(true);
+  try {
+    const info = await (await fetch(url + '/info')).json();
+    if (info.app !== 'karate-torneo-fesik') throw new Error('non è un master del programma');
+    const t = await fetch(url + '/cat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KT-Pin': pin }, body: '{}' });
+    if (t.status === 403) throw new Error('PIN errato');
+    NET.masterName = info.name + (info.tournament ? ' · ' + info.tournament : '');
+  } catch (e) {
+    NET.err = 'Collegamento non riuscito: ' + (e.message === 'Failed to fetch' ? 'master non raggiungibile' : e.message);
+    if (!auto) toast(NET.err, 4000);
+    if (auto) { NET.role = 'slave'; NET.url = url; NET.pin = pin; setTimeout(() => { if (NET.role === 'slave' && !NET.connected) connectSlave(url, pin, true); }, 5000); }
+    updateNetStatus(); return false;
+  }
+  NET.role = 'slave'; NET.url = url; NET.pin = pin; NET.err = '';
+  LS.set('netRole', 'slave'); LS.set('netUrl', url); LS.set('netPin', pin);
+  const es = new EventSource(url + '/events?pin=' + encodeURIComponent(pin) + '&name=' + encodeURIComponent(netName()) + '&tatami=' + encodeURIComponent(S.tournament.tatami || ''));
+  NET.es = es;
+  es.addEventListener('state', ev => { NET.connected = true; NET.err = ''; NET.lastSync = Date.now(); try { applyMaster(JSON.parse(ev.data).s); } catch (e) { console.error(e); } updateNetStatus(); netPushDirty(); });
+  es.onopen = () => { NET.connected = true; updateNetStatus(); };
+  es.onerror = () => { NET.connected = false; updateNetStatus(); };
+  updateNetStatus(); return true;
+}
+function disconnectSlave(keepRole) {
+  if (NET.es) { NET.es.close(); NET.es = null; }
+  NET.connected = false;
+  if (!keepRole) { NET.role = 'solo'; NET.url = ''; LS.set('netRole', 'solo'); LS.set('netUrl', ''); }
+  updateNetStatus();
+}
+function updateNetStatus() {
+  const el = $('#netStatus'); if (!el) return;
+  let txt = 'Rete: PC autonomo', cls = '';
+  if (NET.role === 'master') { if (NET.status && NET.status.running) { txt = 'Rete: MASTER · ' + ((NET.status.slaves || []).length) + ' slave'; cls = 'ok'; } else { txt = 'Rete: master non avviato'; cls = 'err'; } }
+  if (NET.role === 'slave') { txt = NET.connected ? 'Rete: SLAVE collegato' : 'Rete: slave · master non raggiungibile'; cls = NET.connected ? 'ok' : 'err'; }
+  el.className = 'netst ' + cls; el.textContent = txt;
+}
+setInterval(async () => { if (NET.role === 'master' && KT.netStatus) { NET.status = await KT.netStatus(); if (!NET.status.running) NET.status = null; updateNetStatus(); if (curTab === 'rete') renderRete(true); } }, 3000);
+// blocco delle modifiche di struttura sugli slave
+const SLAVE_LOCK = { torneo: '#bImport,#bTemplate,#bGen,#bDrawAll,#bNew,#bOpen,#tName,#tDate,#tPlace,#tTatCount', atleti: '#aAdd,[data-ed]', categorie: '#cNew,#cDrawAll,[data-draw],[data-edit],[data-up],[data-down],[data-tat]', regole: 'button,input,select,textarea', tabellone: '#tDraw' };
+function applySlaveLock() {
+  if (!isSlave() || !SLAVE_LOCK[curTab]) return;
+  const tab = $('#tab-' + curTab);
+  $$(SLAVE_LOCK[curTab], tab).forEach(e => { if (!e.classList.contains('slave-ok')) { e.disabled = true; e.title = 'Modificabile solo dal PC master'; } });
+  const bar = document.createElement('div'); bar.className = 'slavebar';
+  bar.innerHTML = '🔗 Questo PC è uno <b>slave</b>: atleti, categorie, ordine di gara, sorteggi e regole si modificano sul PC master (' + esc(NET.masterName || NET.url) + ') e arrivano qui da soli.';
+  tab.prepend(bar);
+}
+function renderRete(refreshOnly) {
+  const el = $('#tab-rete'); if (!el) return;
+  if (refreshOnly && document.activeElement && el.contains(document.activeElement)) return;
+  const st = NET.status || {};
+  const role = NET.role;
+  const slavesTable = (st.slaves || []).length ? `<table class="t"><tr><th>PC</th><th>Tatami</th><th>Indirizzo</th><th>Collegato da</th></tr>${st.slaves.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.tatami || '—')}</td><td>${esc(x.ip)}</td><td>${new Date(x.since).toLocaleTimeString('it-IT')}</td></tr>`).join('')}</table>` : '<p class="muted">Nessuno slave collegato.</p>';
+  el.innerHTML = `<h1>Rete: PC master e PC slave</h1>
+  <p class="muted">Con più tatami, un PC fa da <b>master</b> e gli altri da <b>slave</b>, tutti collegati alla stessa rete (wifi o cavo, anche senza internet). Sul master si gestiscono atleti, categorie, <b>ordine di gara</b>, tatami e sorteggi: ogni modifica arriva subito agli slave. Gli slave gestiscono gli incontri del proprio tatami e mandano i risultati al master.</p>
+  <div class="card"><h3>Ruolo di questo PC</h3>
+    <div class="row gap wrap">
+      <label><input type="radio" name="role" value="solo" ${role === 'solo' ? 'checked' : ''}> PC autonomo (nessuna rete)</label>
+      <label><input type="radio" name="role" value="master" ${role === 'master' ? 'checked' : ''}> <b>Master</b></label>
+      <label><input type="radio" name="role" value="slave" ${role === 'slave' ? 'checked' : ''}> <b>Slave</b></label>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <label class="f">Nome di questo PC<input type="text" id="nName" class="slave-ok" value="${esc(LS.get('netName') || '')}" placeholder="es. Tavolo tatami 2"></label>
+      <label class="f">Tatami di questo PC<input type="text" id="nTat" class="slave-ok" value="${esc(S.tournament.tatami || '')}"></label>
+    </div>
+  </div>
+  ${role === 'master' ? `<div class="card"><h3>Master</h3>
+    ${st.running ? `<div class="grid2"><div><div class="muted small">Indirizzo da usare sugli slave (se non lo trovano da soli)</div><div class="ipbig">${(st.ips || []).map(esc).join('<br>') || '—'}</div></div>
+      <div><div class="muted small">PIN da inserire sugli slave</div><div class="pinbig">${esc(st.pin)}</div></div></div>
+      <h3 style="margin-top:14px">Slave collegati</h3>${slavesTable}
+      <div class="row gap" style="margin-top:10px"><button id="nStop">⏹ Ferma il master</button><button id="nPin">Cambia PIN</button></div>`
+      : `<p>${NET.err ? '<span class="pill warn">' + esc(NET.err) + '</span>' : 'Il master non è avviato.'}</p><button class="primary" id="nStart">▶ Avvia il master</button>`}
+    <p class="muted small">Al primo avvio Windows o macOS chiedono se consentire le connessioni in rete: rispondi <b>Consenti</b> (reti private).</p></div>` : ''}
+  ${role === 'slave' ? `<div class="card"><h3>Slave</h3>
+    ${NET.url && (NET.connected || NET.es) ? `<p>${NET.connected ? '<span class="pill ok">collegato</span>' : '<span class="pill warn">in attesa del master…</span>'} al master <b>${esc(NET.masterName || NET.url)}</b> (${esc(NET.url)})${NET.lastSync ? ' · ultimo aggiornamento ' + new Date(NET.lastSync).toLocaleTimeString('it-IT') : ''}</p>
+      <p class="muted small">Risultati in attesa di invio: ${NET.dirty.size}</p><button id="nDisc">Scollega</button>`
+      : `${NET.err ? '<p><span class="pill warn">' + esc(NET.err) + '</span></p>' : ''}
+      <h3>Master trovati in rete</h3><div id="nFound"><p class="muted">Ricerca in corso…</p></div>
+      <div class="grid2" style="margin-top:10px"><label class="f">Indirizzo del master<input type="text" id="nUrl" value="${esc((NET.url || '').replace(/^http:\/\//, '').replace(/:47800$/, ''))}" placeholder="es. 192.168.1.10"></label>
+      <label class="f">PIN del master<input type="text" id="nPinIn" value="${esc(NET.pin)}" maxlength="8"></label></div>
+      <button class="primary" id="nConn" style="margin-top:8px">🔗 Collegati</button>
+      <p class="muted small">Collegandoti, il torneo di questo PC viene sostituito da quello del master (tranne il numero di tatami).</p>`}
+  </div>` : ''}`;
+  $$('input[name=role]').forEach(r => r.onchange = async () => {
+    const v = r.value;
+    if (NET.role === 'master' && v !== 'master') await stopMaster();
+    if (NET.role === 'slave' && v !== 'slave') disconnectSlave();
+    NET.role = v; LS.set('netRole', v); NET.err = ''; updateNetStatus(); renderRete();
+  });
+  $('#nName').onchange = e => LS.set('netName', e.target.value.trim());
+  $('#nTat').onchange = e => { S.tournament.tatami = e.target.value.trim(); save(); if (isSlave()) { connectSlave(NET.url, NET.pin); } };
+  if ($('#nStart')) $('#nStart').onclick = () => startMaster(false).then(() => renderRete());
+  if ($('#nStop')) $('#nStop').onclick = () => stopMaster().then(() => renderRete());
+  if ($('#nPin')) $('#nPin').onclick = async () => { NET.mpin = String(Math.floor(1000 + Math.random() * 9000)); LS.set('netMasterPin', NET.mpin); await stopMaster(); await startMaster(false); renderRete(); toast('Nuovo PIN: ricollega gli slave'); };
+  if ($('#nDisc')) $('#nDisc').onclick = () => { disconnectSlave(true); NET.url = ''; LS.set('netUrl', ''); renderRete(); };
+  if ($('#nConn')) $('#nConn').onclick = async () => {
+    const u = $('#nUrl').value.trim(); if (!u) { toast('Scegli un master trovato o scrivi l\'indirizzo'); return; }
+    if (S.categories.length && !(await confirmBox('Il torneo di questo PC verrà sostituito da quello del master. Continuare?'))) return;
+    if (await connectSlave(u, $('#nPinIn').value.trim())) { toast('Collegato al master'); renderRete(); }
+    else renderRete();
+  };
+  if (role === 'slave' && !NET.connected && !NET.es) refreshFound();
+}
+async function refreshFound() {
+  if (curTab !== 'rete' || !KT.netDiscover) return;
+  const list = await KT.netDiscover(); const box = $('#nFound'); if (!box) return;
+  box.innerHTML = list.length ? list.map(m => `<div class="catrow"><span class="nm"><b>${esc(m.name)}</b> ${m.tournament ? '· ' + esc(m.tournament) : ''}<br><span class="muted small">${esc(m.ip)} · ${m.slaves} slave collegati</span></span><button class="small" data-pick="${esc(m.ip)}">Usa questo</button></div>`).join('') : '<p class="muted">Nessun master trovato finora. Controlla che il master sia avviato e sulla stessa rete, oppure scrivi il suo indirizzo qui sotto.</p>';
+  $$('[data-pick]', box).forEach(b => b.onclick = () => { $('#nUrl').value = b.dataset.pick; $('#nPinIn').focus(); });
+  clearTimeout(NET.uiTimer); NET.uiTimer = setTimeout(refreshFound, 2000);
+}
+
 // ---------------- REGOLE ----------------
 function renderRegole() {
   const st = S.settings;
@@ -1007,6 +1222,6 @@ function renderRegole() {
   try { const d = KT.autosaveRead && await KT.autosaveRead(); if (d) { S = Object.assign(blankState(), JSON.parse(d)); S.settings = Object.assign(JSON.parse(JSON.stringify(C.DEFAULT_SETTINGS)), S.settings); } } catch (e) { }
   if (S.bout) S.bout.running = false;
   if (!S.graphics) S.graphics = defaultGraphics();
-  reindex(); render(); updateOnAir();
+  reindex(); render(); updateOnAir(); netInit();
   if (S.firebase.enabled) { setSync('off', 'connessione…'); publishAll(true); }
 })();

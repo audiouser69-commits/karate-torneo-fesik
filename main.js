@@ -2,7 +2,9 @@ const { app, BrowserWindow, ipcMain, dialog, screen, Menu, shell } = require('el
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { Master, Finder, localIPv4 } = require('./net');
 
+if (process.env.KT_PROFILE) app.setPath('userData', process.env.KT_PROFILE);
 let control = null, board = null;
 const autosaveFile = () => path.join(app.getPath('userData'), 'torneo-autosave.json');
 
@@ -163,3 +165,24 @@ ipcMain.handle('netlify:deploy', async (e, { token, siteId, name, html }) => {
     return { ok: false, error: err.status === 401 ? 'Token Netlify non valido o scaduto' : err.message };
   }
 });
+
+// ---------- rete locale master / slave ----------
+let master = null, finder = null, pendingCat = new Map(), catSeq = 0;
+ipcMain.handle('net:startMaster', async (e, opts) => {
+  if (master) master.stop();
+  master = new Master(msg => new Promise(resolve => {
+    if (!control) return resolve({ ok: false, error: 'master non pronto' });
+    const id = ++catSeq; pendingCat.set(id, resolve);
+    control.webContents.send('net:catFromSlave', { id, msg });
+    setTimeout(() => { if (pendingCat.has(id)) { pendingCat.delete(id); resolve({ ok: false, error: 'timeout' }); } }, 8000);
+  }));
+  try { const r = await master.start(opts); return { ok: true, ...r }; }
+  catch (err) { master = null; return { ok: false, error: err.code === 'EADDRINUSE' ? 'Porta 47800 già in uso: c\'è già un master aperto su questo PC?' : err.message }; }
+});
+ipcMain.handle('net:catResult', (e, { id, result }) => { const r = pendingCat.get(id); if (r) { pendingCat.delete(id); r(result); } return true; });
+ipcMain.handle('net:stopMaster', () => { if (master) master.stop(); master = null; return true; });
+ipcMain.on('net:state', (e, { json, tournament }) => { if (master) master.setState(json, tournament); });
+ipcMain.handle('net:status', () => master ? master.status() : { running: false, ips: localIPv4().map(i => i.address) });
+ipcMain.handle('net:discover', () => { if (!finder) { finder = new Finder(); finder.start(); } return finder.list(); });
+ipcMain.handle('net:stopDiscover', () => { if (finder) finder.stop(); finder = null; return true; });
+app.on('before-quit', () => { if (master) master.stop(); if (finder) finder.stop(); });

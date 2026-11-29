@@ -82,3 +82,12 @@ Basta allegare questo file e lo zip dei sorgenti a una nuova chat e scrivere cos
 - Tabelloni delle categorie (programma e sito): punteggio in Ippon con ½ per il Waza-ari.
 - Aggiornati guide PDF, guida di installazione Mac e release v1.3.1.
 - Per applicare la correzione al sito: installare la 1.3.1 e premere "Aggiorna pagina live" (la chiave Netlify è solo sul PC di Emilio).
+
+## Aggiornamento 29/11 – versione 1.4: PC master e PC slave
+
+- Richiesta di Emilio: un PC master che sincronizza i PC slave, così se cambia l'ordine di gara delle categorie gli slave si allineano.
+- Nuova scheda "Rete master/slave": rete locale (anche senza internet), server sul master (porta TCP 47800, eventi in tempo reale), ricerca automatica via UDP 47801, PIN di 4 cifre.
+- Il master possiede la struttura (atleti, categorie, ordine di gara, tatami, sorteggi, regole, impostazioni online) e la invia agli slave a ogni modifica; gli slave rimandano i risultati delle loro categorie. Ogni categoria ha una revisione (`rev`) per evitare sovrascritture; i campi di struttura restano quelli del master.
+- Sugli slave le modifiche di struttura sono bloccate (barra blu). Se la rete cade, lo slave accoda i risultati e li invia al ritorno; riconnessione automatica all'avvio.
+- Scheda Categorie: ordine di gara con frecce ▲ ▼, menu Tatami per riga, filtro per tatami, numero di tatami del torneo nella scheda Torneo. "Prossimi incontri" mostra solo il tatami del PC.
+- Provato con due istanze reali del programma (master + slave) in comunicazione: sincronizzazione, PIN errato rifiutato, risultato dello slave arrivato al master, riordino del master arrivato allo slave.
