@@ -5,12 +5,22 @@ const crypto = require('crypto');
 const { Master, Finder, localIPv4 } = require('./net');
 
 if (process.env.KT_PROFILE) app.setPath('userData', process.env.KT_PROFILE);
+else { // nuovo nome: recupera dati e account salvati con la versione precedente
+  try {
+    const nu = app.getPath('userData'), old = path.join(app.getPath('appData'), 'Karate Torneo FESIK');
+    const mark = path.join(nu, '.migrato-da-v1.5');
+    if (fs.existsSync(old) && !fs.existsSync(mark) && !fs.existsSync(path.join(nu, 'torneo-autosave.json'))) {
+      fs.cpSync(old, nu, { recursive: true, force: false, errorOnExist: false, filter: s => !/(Singleton|lockfile|\.lock$|Crashpad)/i.test(path.basename(s)) });
+      fs.writeFileSync(mark, new Date().toISOString());
+    }
+  } catch (e) { }
+}
 let control = null, board = null;
 const autosaveFile = () => path.join(app.getPath('userData'), 'torneo-autosave.json');
 
 function createControl() {
   control = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 1100, minHeight: 700, title: 'Karate Torneo FESIK',
+    width: 1400, height: 900, minWidth: 1100, minHeight: 700, title: 'Software Karate Forum',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true }
   });
@@ -48,7 +58,7 @@ function openBoard(forceWindowed) {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    ...(process.platform === 'darwin' ? [{ role: 'appMenu', label: 'Karate Torneo FESIK' }] : []),
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu', label: 'Software Karate Forum' }] : []),
     { label: 'File', submenu: [{ role: 'reload', label: 'Ricarica' }, { role: 'toggleDevTools', label: 'Strumenti sviluppatore' }, { type: 'separator' }, { role: 'quit', label: 'Esci' }] },
     { label: 'Modifica', submenu: [{ role: 'undo', label: 'Annulla' }, { role: 'redo', label: 'Ripeti' }, { type: 'separator' }, { role: 'cut', label: 'Taglia' }, { role: 'copy', label: 'Copia' }, { role: 'paste', label: 'Incolla' }, { role: 'selectAll', label: 'Seleziona tutto' }] },
     { label: 'Visualizza', submenu: [{ role: 'zoomIn', label: 'Ingrandisci' }, { role: 'zoomOut', label: 'Riduci' }, { role: 'resetZoom', label: 'Zoom 100%' }, { role: 'togglefullscreen', label: 'Schermo intero' }] }

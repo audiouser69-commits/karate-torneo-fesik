@@ -1,12 +1,12 @@
 {
-  "name": "karate-torneo-fesik",
-  "version": "1.5.0",
-  "description": "Gestione tornei karate FESIK",
+  "name": "software-karate-forum",
+  "version": "1.6.0",
+  "description": "Software Karate Forum - gestione tornei di karate (regolamento FESIK)",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-packager . \"Karate Torneo FESIK\" --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore=\"^/dist\" --ignore=\"^/docs\"",
-    "dist:mac": "electron-packager . \"Karate Torneo FESIK\" --platform=darwin --arch=arm64,x64 --out=dist --overwrite --prune=true --ignore=\"^/dist\" --ignore=\"^/docs\" --icon=build/icon.icns --app-bundle-id=it.falciatori.karatetorneo"
+    "dist:win": "electron-packager . \"Software Karate Forum\" --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore=\"^/dist\" --ignore=\"^/docs\"",
+    "dist:mac": "electron-packager . \"Software Karate Forum\" --platform=darwin --arch=arm64,x64 --out=dist --overwrite --prune=true --ignore=\"^/dist\" --ignore=\"^/docs\" --icon=build/icon.icns --app-bundle-id=it.falciatori.karatetorneo"
   },
   "keywords": [],
   "author": "Emilio Falciatori",
@@ -19,5 +19,5 @@
     "@electron/packager": "^20.3.0",
     "electron": "^33.4.11"
   },
-  "productName": "Karate Torneo FESIK"
+  "productName": "Software Karate Forum"
 }

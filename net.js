@@ -3,7 +3,7 @@ const http = require('http');
 const dgram = require('dgram');
 const os = require('os');
 
-const HTTP_PORT = 47800, UDP_PORT = 47801, MAGIC = 'karate-torneo-fesik';
+const HTTP_PORT = 47800, UDP_PORT = 47801, MAGIC = 'software-karate-forum';
 
 function localIPv4() {
   const out = [];

@@ -22,11 +22,11 @@ jobs:
       - name: Zip
         shell: pwsh
         run: |
-          Copy-Item LEGGIMI.txt, modello_atleti.xlsx "dist/Karate Torneo FESIK-win32-x64/"
-          Copy-Item live/index.html "dist/Karate Torneo FESIK-win32-x64/pagina_live_modello.html"
-          Compress-Archive -Path "dist/Karate Torneo FESIK-win32-x64" -DestinationPath "KarateTorneoFESIK_Windows.zip"
+          Copy-Item LEGGIMI.txt, modello_atleti.xlsx "dist/Software Karate Forum-win32-x64/"
+          Copy-Item live/index.html "dist/Software Karate Forum-win32-x64/pagina_live_modello.html"
+          Compress-Archive -Path "dist/Software Karate Forum-win32-x64" -DestinationPath "SoftwareKarateForum_Windows.zip"
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: "KarateTorneoFESIK_Windows*.zip" }
+        with: { name: windows, path: "SoftwareKarateForum_Windows*.zip" }
 
   mac:
     runs-on: macos-latest
@@ -41,14 +41,14 @@ jobs:
       - name: Firma ad-hoc e zip
         run: |
           for a in arm64 x64; do
-            D="dist/Karate Torneo FESIK-darwin-$a"
-            codesign --force --deep -s - "$D/Karate Torneo FESIK.app"
+            D="dist/Software Karate Forum-darwin-$a"
+            codesign --force --deep -s - "$D/Software Karate Forum.app"
             cp LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx "$D/"
           done
-          (cd "dist/Karate Torneo FESIK-darwin-arm64" && ditto -c -k --sequesterRsrc --keepParent "Karate Torneo FESIK.app" app.zip && zip -q app.zip LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx && mv app.zip "$GITHUB_WORKSPACE/KarateTorneoFESIK_Mac_AppleSilicon.zip")
-          (cd "dist/Karate Torneo FESIK-darwin-x64" && ditto -c -k --sequesterRsrc --keepParent "Karate Torneo FESIK.app" app.zip && zip -q app.zip LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx && mv app.zip "$GITHUB_WORKSPACE/KarateTorneoFESIK_Mac_Intel.zip")
+          (cd "dist/Software Karate Forum-darwin-arm64" && ditto -c -k --sequesterRsrc --keepParent "Software Karate Forum.app" app.zip && zip -q app.zip LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx && mv app.zip "$GITHUB_WORKSPACE/SoftwareKarateForum_Mac_AppleSilicon.zip")
+          (cd "dist/Software Karate Forum-darwin-x64" && ditto -c -k --sequesterRsrc --keepParent "Software Karate Forum.app" app.zip && zip -q app.zip LEGGIMI.txt LEGGIMI_MAC.txt modello_atleti.xlsx && mv app.zip "$GITHUB_WORKSPACE/SoftwareKarateForum_Mac_Intel.zip")
       - uses: actions/upload-artifact@v4
-        with: { name: mac, path: "KarateTorneoFESIK_Mac_*.zip" }
+        with: { name: mac, path: "SoftwareKarateForum_Mac_*.zip" }
 
   release:
     needs: [windows, mac]
@@ -62,9 +62,9 @@ jobs:
         with:
           tag_name: ${{ env.VER }}
           target_commitish: ${{ github.sha }}
-          name: Karate Torneo FESIK ${{ env.VER }}
+          name: Software Karate Forum ${{ env.VER }}
           body_path: .github/release-notes.md
           files: |
             out/*.zip
-            docs/Guida_Karate_Torneo_FESIK.pdf
-            docs/Guida_Karate_Torneo_FESIK_Mac.pdf
+            docs/Guida_Software_Karate_Forum.pdf
+            docs/Guida_Software_Karate_Forum_Mac.pdf

@@ -1,4 +1,4 @@
-/* Karate Torneo FESIK - logica di gara (pura, testabile) */
+/* Software Karate Forum - logica di gara (pura, testabile) */
 (function (root) {
   'use strict';
 
@@ -34,7 +34,7 @@
     separateClubs: true,
     durations: { nihon: 90, elim: 120, finals: 180, encho: 60 },
     kataScales: {
-      Eliminatorie: [5.0, 7.0], Semifinale: [6.0, 8.0], Finale: [7.0, 9.0]
+      Eliminatorie: [6.0, 8.0], Finale: [7.0, 9.0]
     }
   };
 
@@ -203,20 +203,26 @@
     const seeds = []; // seed -> id
     const used = new Set();
     const avail = []; for (let s = 1; s <= n; s++) avail.push(s);
+    const levels = Math.log2(size);
+    // per ogni società: metà atleti per parte del tabellone, poi metà per quarto, ecc.
+    const score = (p, chosen) => {
+      const v = [];
+      for (let L = 1; L <= levels; L++) { const sh = levels - L; v.push(chosen.filter(q => (posOfSeed[q] >> sh) === (p >> sh)).length); }
+      return v;
+    };
+    const better = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) return a[i] < b[i]; } return false; };
     lists.forEach(list => {
       const chosen = [];
-      list.forEach(id => {
-        // scegli il seed libero che massimizza la distanza minima dai compagni di club (nell'albero)
-        let best = null, bestD = -1;
-        const cand = avail.filter(s => !used.has(s));
-        for (const s of cand) {
-          const p = posOfSeed[s];
-          let d = chosen.length ? Math.min(...chosen.map(q => treeDist(p, posOfSeed[q]))) : 99;
-          d += rnd() * 0.01;
-          if (d > bestD) { bestD = d; best = s; }
+      list.forEach(() => {
+        let best = null, bestV = null, bestR = 0;
+        for (const s of avail) {
+          if (used.has(s)) continue;
+          const v = score(posOfSeed[s], chosen), r = rnd();
+          if (best === null || better(v, bestV) || (!better(bestV, v) && r > bestR)) { best = s; bestV = v; bestR = r; }
         }
-        used.add(best); chosen.push(best); seeds[best] = id;
+        used.add(best); chosen.push(best);
       });
+      shuffle(list, rnd).forEach((id, i) => { seeds[chosen[i]] = id; });
     });
     const res = []; for (let s = 1; s <= n; s++) res.push(seeds[s]);
     return res;
@@ -381,34 +387,51 @@
   function buildKataRounds(order, F, settings) {
     const n = order.length, plan = [];
     if (n <= F) plan.push({ name: 'Finale', take: null });
-    else if (n <= 3 * F) plan.push({ name: 'Eliminatorie', take: F }, { name: 'Finale', take: null });
-    else plan.push({ name: 'Eliminatorie', take: 2 * F }, { name: 'Semifinale', take: F }, { name: 'Finale', take: null });
-    const rounds = plan.map(p => ({ name: p.name, take: p.take, scale: (settings.kataScales || DEFAULT_SETTINGS.kataScales)[p.name], entries: [], open: false }));
+    else plan.push({ name: 'Eliminatorie', take: F }, { name: 'Finale', take: null });
+    const sc = Object.assign({}, DEFAULT_SETTINGS.kataScales, settings.kataScales || {});
+    const rounds = plan.map(p => ({ name: p.name, take: p.take, scale: sc[p.name], entries: [], open: false }));
     rounds[0].entries = order.map(id => ({ id, scores: [], done: false }));
     rounds[0].open = true;
     return { F, judges: settings.kataJudges || 5, rounds, current: 0 };
   }
-  function kataEval(scores) {
+  function kataEval(scores, judges) {
     const s = scores.map(Number).filter(x => !isNaN(x));
-    if (s.length < 3) return { total: s.reduce((a, b) => a + b, 0), tb1: 0, tb2: 0 };
+    const sum = a => round2(a.reduce((x, y) => x + y, 0));
+    if (s.length < 3) return { total: sum(s), tb1: 0, tb2: 0 };
     const sorted = s.slice().sort((a, b) => a - b);
-    const mid = sorted.slice(1, -1);
-    const total = round2(mid.reduce((a, b) => a + b, 0));
-    return { total, tb1: round2(total + sorted[0]), tb2: round2(total + sorted[0] + sorted[sorted.length - 1]), low: sorted[0], high: sorted[sorted.length - 1] };
+    const low = sorted[0], high = sorted[sorted.length - 1];
+    if ((judges || s.length) <= 3) { // 3 giudici: nessun voto scartato
+      const total = sum(s);
+      return { total, tb1: low, tb2: high, low, high, all: true };
+    }
+    const total = sum(sorted.slice(1, -1));
+    return { total, tb1: round2(total + low), tb2: round2(total + low + high), low, high };
   }
   function round2(x) { return Math.round(x * 100) / 100; }
-  function kataRoundRanking(round) {
-    return round.entries.filter(e => e.done).map(e => Object.assign({}, e, e.dq ? { total: 0, tb1: 0, tb2: 0 } : kataEval(e.scores)))
-      .sort((a, b) => b.total - a.total || b.tb1 - a.tb1 || b.tb2 - a.tb2 || (a.tie || 0) - (b.tie || 0));
+  function kataRoundRanking(round, judges) {
+    const tbOn = round.tieMode !== 'skip'; // 'fesik' = regola FESIK (predefinita) usa i voti scartati
+    return round.entries.filter(e => e.done).map(e => Object.assign({}, e, e.dq ? { total: 0, tb1: 0, tb2: 0 } : kataEval(e.scores, judges)))
+      .sort((a, b) => b.total - a.total || (tbOn ? (b.tb1 - a.tb1 || b.tb2 - a.tb2) : 0) || (a.tie || 0) - (b.tie || 0));
+  }
+  // gruppi di atleti a pari punteggio totale in un turno (prima degli spareggi)
+  function kataTies(round, judges) {
+    const rk = kataRoundRanking(round, judges).filter(e => !e.dq), groups = {};
+    rk.forEach(e => { (groups[e.total.toFixed(2)] = groups[e.total.toFixed(2)] || []).push(e); });
+    return Object.values(groups).filter(g => g.length > 1);
   }
   function kataAdvance(cat) { // chiude il turno corrente e prepara il successivo
     const k = cat.kata, r = k.rounds[k.current];
     if (r.entries.some(e => !e.done)) return { ok: false, msg: 'Ci sono atleti senza punteggio nel turno.' };
-    const rk = kataRoundRanking(r);
+    const rk = kataRoundRanking(r, k.judges);
     r.open = false; r.closed = true;
     if (k.current === k.rounds.length - 1) { kataFinalRanking(cat); return { ok: true, finished: true }; }
     const next = k.rounds[k.current + 1];
-    const qualified = rk.slice(0, r.take);
+    let take = r.take;
+    if (r.tieMode === 'both') { // passano tutti gli atleti a pari merito con l'ultimo qualificato
+      const last = rk[take - 1];
+      while (last && rk[take] && rk[take].total === last.total) take++;
+    }
+    const qualified = rk.slice(0, take);
     next.entries = qualified.reverse().map(e => ({ id: e.id, scores: [], done: false })); // dal peggiore al migliore
     next.open = true; k.current++;
     return { ok: true };
@@ -416,7 +439,7 @@
   function kataFinalRanking(cat) {
     const k = cat.kata, out = [], seen = new Set();
     for (let i = k.rounds.length - 1; i >= 0; i--) {
-      kataRoundRanking(k.rounds[i]).forEach(e => { if (!seen.has(e.id)) { seen.add(e.id); out.push({ pos: out.length + 1, id: e.id, note: e.total.toFixed(1) + (i < k.rounds.length - 1 ? ' (' + k.rounds[i].name + ')' : '') }); } });
+      kataRoundRanking(k.rounds[i], k.judges).forEach(e => { if (!seen.has(e.id)) { seen.add(e.id); out.push({ pos: out.length + 1, id: e.id, note: e.total.toFixed(1) + (i < k.rounds.length - 1 ? ' (' + k.rounds[i].name + ')' : '') }); } });
     }
     cat.ranking = out; cat.status = 'conclusa';
   }
@@ -448,7 +471,7 @@
       return { action: 'win', winner: lead, decision: 'punti' };
     }
     if (isRoundRobin) return { action: 'hikiwake', msg: 'Parità nel girone: Hikiwake (pareggio) o Hantei.' };
-    if (b.type === 'sanbon') return { action: 'encho', msg: 'Parità: Encho-sen di 1 minuto (vince il primo punto).' };
+    if (b.type === 'sanbon') return { action: 'hantei', tieEncho: true, msg: 'Parità: decisione arbitrale (Hantei). In caso di parità anche all\'Hantei si va all\'Encho-sen.' };
     if (b.type === 'ippon') return b.phase === 'sai' ? { action: 'hantei', msg: 'Parità anche nel Sai Shiai: Hantei.' } : { action: 'sai', msg: 'Parità: Sai Shiai (nuovo incontro).' };
     return { action: 'hantei', msg: 'Parità: Hantei.' };
   }
@@ -466,12 +489,12 @@
         id: c.id, num: c.num, name: c.name, discipline: c.discipline, format: c.format || '', status: c.status, count: c.athleteIds.length,
         athletes: c.athleteIds.map(nm),
         matches: (c.matches || []).filter(m => !(m.bye && !m.aka && !m.shiro)).map(m => ({ id: m.id, t: m.type, r: m.round, i: m.idx, rn: m.roundName, a: nm(m.aka), s: nm(m.shiro), w: m.winner ? (m.winner === m.aka ? 'aka' : 'shiro') : (m.draw ? 'draw' : null), bye: !!m.bye, sc: m.result ? [m.result.akaPts || 0, m.result.shiroPts || 0, m.result.decision || ''] : null })),
-        kata: c.kata ? c.kata.rounds.map(r => ({ name: r.name, entries: kataRoundRanking(r).map(e => ({ n: nm(e.id), t: e.total, s: e.scores })).concat(r.entries.filter(e => !e.done).map(e => ({ n: nm(e.id), t: null }))) })) : null,
+        kata: c.kata ? c.kata.rounds.map(r => ({ name: r.name, entries: kataRoundRanking(r, c.kata.judges).map(e => ({ n: nm(e.id), t: e.total, s: e.scores })).concat(r.entries.filter(e => !e.done).map(e => ({ n: nm(e.id), t: null }))) })) : null,
         ranking: (c.ranking || []).map(r => ({ p: r.pos, a: nm(r.id), note: r.note || '' }))
       }))
     };
   }
 
-  const api = { DEFAULT_SETTINGS, WIN_POINTS, KUMITE_LABEL, uid, strip, shuffle, parseDate, isoDate, ageAt, parseAthleteRows, mapHeaders, ageClassOf, beltGroupOf, weightLabel, generateCategories, categoryName, drawCategory, seedOrder, getMatch, finishMatch, resetMatch, computeRanking, rrStandings, buildKataRounds, kataEval, kataRoundRanking, kataAdvance, kataFinalRanking, newBout, boutCheck, boutTimeUp, applyJogai, splitPts, athleteName, publicSnapshot, nextPow2 };
+  const api = { DEFAULT_SETTINGS, WIN_POINTS, KUMITE_LABEL, uid, strip, shuffle, parseDate, isoDate, ageAt, parseAthleteRows, mapHeaders, ageClassOf, beltGroupOf, weightLabel, generateCategories, categoryName, drawCategory, seedOrder, getMatch, finishMatch, resetMatch, computeRanking, rrStandings, buildKataRounds, kataEval, kataRoundRanking, kataTies, kataAdvance, kataFinalRanking, newBout, boutCheck, boutTimeUp, applyJogai, splitPts, athleteName, publicSnapshot, nextPow2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

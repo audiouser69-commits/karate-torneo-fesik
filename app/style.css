@@ -95,6 +95,7 @@ table.t tr:hover td{background:#fafbfc}
 .banner.win{background:#dcfce7;color:#14532d}
 .kata-scores{display:flex;gap:8px;margin:10px 0}
 .kata-scores input{width:76px;font-size:20px;text-align:center;font-weight:700}
+.kata-scores input.out{border:2px solid #e5484d;color:#e5484d;background:#fff1f1}
 .kata-scores input.x{text-decoration:line-through;color:#9ca3af}
 .entry{display:flex;gap:10px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer}
 .entry:hover{background:#f8fafc}.entry.sel{background:#eff6ff}

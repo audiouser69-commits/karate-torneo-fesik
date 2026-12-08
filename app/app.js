@@ -1,4 +1,4 @@
-/* Karate Torneo FESIK - interfaccia di gestione */
+/* Software Karate Forum - interfaccia di gestione */
 'use strict';
 const C = window.Core;
 const $ = (s, r) => (r || document).querySelector(s);
@@ -128,7 +128,7 @@ function renderTorneo() {
   $('#bGen').onclick = generate;
   $('#bDrawAll').onclick = drawAll;
   $('#bSave').onclick = async () => { const p = await KT.saveAs({ defaultName: (S.tournament.name || 'torneo').replace(/[^\w\- ]/g, '') + '.json', data: JSON.stringify(S, null, 1), filters: [{ name: 'Torneo', extensions: ['json'] }] }); if (p) toast('Salvato'); };
-  $('#bOpen').onclick = async () => { const d = await KT.openJson(); if (!d) return; try { S = Object.assign(blankState(), JSON.parse(d)); reindex(); save(); render(); toast('Torneo caricato'); } catch (e) { toast('File non valido'); } };
+  $('#bOpen').onclick = async () => { const d = await KT.openJson(); if (!d) return; try { S = Object.assign(blankState(), JSON.parse(d)); fixSettings(); reindex(); save(); render(); toast('Torneo caricato'); } catch (e) { toast('File non valido'); } };
   $('#bNew').onclick = async () => { if (await confirmBox('Cancellare tutti i dati del torneo attuale?')) { const fb = S.firebase; S = blankState(); S.firebase = fb; reindex(); save(); render(); } };
 }
 
@@ -256,6 +256,8 @@ async function editCategory(id) {
   const inCat = new Set(c.athleteIds);
   const candidates = S.athletes.slice().sort((a, b) => C.athleteName(a).localeCompare(C.athleteName(b)));
   const others = S.categories.filter(x => x.id !== c.id && x.discipline === c.discipline);
+  const assigned = new Set(); S.categories.filter(x => x.id !== c.id && x.discipline === c.discipline).forEach(x => x.athleteIds.forEach(i => assigned.add(i)));
+  setTimeout(() => { if ($('#kD')) { $('#kD').value = c.discipline; $('#kT').value = c.kumiteType || 'sanbon'; } kFilter(); }, 0);
   const r = await modal(`<h3>${isNew ? 'Nuova categoria' : 'Categoria #' + c.num}</h3>
    <div class="grid2">
     <label class="f">Nome<input type="text" id="kN" value="${esc(c.name)}"></label>
@@ -266,9 +268,21 @@ async function editCategory(id) {
    </div>
    ${others.length && !isNew ? `<p><label class="f">Unisci con un'altra categoria (gli atleti vengono spostati qui)<select id="kM"><option value="">— nessuna —</option>${others.map(o => `<option value="${o.id}">#${o.num} ${esc(o.name)} (${o.athleteIds.length})</option>`).join('')}</select></label></p>` : ''}
    <h3>Atleti (${c.athleteIds.length})</h3>
-   <input type="text" id="kQ" placeholder="Filtra…" style="width:100%;margin-bottom:6px">
-   <div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px" id="kL">
-   ${candidates.map(a => `<label class="row gap small" data-q="${esc(C.strip(C.athleteName(a) + ' ' + a.societa))}" style="padding:2px 0"><input type="checkbox" value="${a.id}" ${inCat.has(a.id) ? 'checked' : ''}> ${esc(C.athleteName(a))} <span class="muted">· ${esc(a.societa)} · ${a.sesso} · ${C.ageAt(a.nascita, S.tournament.date) ?? '?'} anni · ${a.peso ?? '?'} kg · ${esc(a.cintura)}</span></label>`).join('')}
+   <div class="row gap wrap small" id="kFil" style="margin-bottom:6px">
+    <input type="text" id="kQ" placeholder="Cerca nome o società…" style="flex:1;min-width:160px">
+    <select id="fSx"><option value="">Sesso: tutti</option><option value="M">M</option><option value="F">F</option></select>
+    <select id="fAc"><option value="">Classe d'età: tutte</option>${S.settings.ageClasses.map(x => `<option>${esc(x.name)}</option>`).join('')}</select>
+    <select id="fBg"><option value="">Cinture: tutte</option>${S.settings.beltGroups.map(x => `<option>${esc(x.name)}</option>`).join('')}</select>
+    <select id="fSp"><option value="">Specialità: tutte</option><option value="kata">Iscritti kata</option><option value="kumite">Iscritti kumite</option></select>
+    <select id="fCl"><option value="">Società: tutte</option>${[...new Set(S.athletes.map(a => a.societa).filter(Boolean))].sort().map(x => `<option>${esc(x)}</option>`).join('')}</select>
+    <span>Peso <input type="number" id="fW1" placeholder="da" style="width:58px"> – <input type="number" id="fW2" placeholder="a" style="width:58px"> kg</span>
+    <span>Età <input type="number" id="fA1" placeholder="da" style="width:52px"> – <input type="number" id="fA2" placeholder="a" style="width:52px"></span>
+    <label><input type="checkbox" id="fFree"> solo senza categoria</label>
+    <label><input type="checkbox" id="fSel"> solo selezionati</label>
+   </div>
+   <div class="row between small" style="margin-bottom:4px"><span class="muted" id="kCnt"></span><span><button class="small ghost" id="kAll" type="button">☑ Seleziona i visibili</button> <button class="small ghost" id="kNone" type="button">☐ Deseleziona i visibili</button></span></div>
+   <div style="max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px" id="kL">
+   ${candidates.map(a => { const ag = C.ageAt(a.nascita, S.tournament.date), acl = C.ageClassOf(a, S.settings, S.tournament.date); return `<label class="row gap small" data-q="${esc(C.strip(C.athleteName(a) + ' ' + a.societa))}" data-sx="${esc(a.sesso || '')}" data-ac="${esc(acl ? acl.name : '')}" data-bg="${esc(C.beltGroupOf(a, S.settings))}" data-sp="${esc((a.specialita || []).join(' '))}" data-cl="${esc(a.societa || '')}" data-w="${a.peso ?? ''}" data-age="${ag ?? ''}" data-free="${assigned.has(a.id) ? 0 : 1}" style="padding:2px 0"><input type="checkbox" value="${a.id}" ${inCat.has(a.id) ? 'checked' : ''}> ${esc(C.athleteName(a))} <span class="muted">· ${esc(a.societa)} · ${a.sesso} · ${C.ageAt(a.nascita, S.tournament.date) ?? '?'} anni · ${a.peso ?? '?'} kg · ${esc(a.cintura)}${assigned.has(a.id) ? '' : ' · <b>senza categoria</b>'}</span></label>`; }).join('')}
    </div>
    <p class="muted small">Se modifichi gli atleti di una categoria già sorteggiata, rifai il sorteggio.</p>`,
     [...(!isNew ? [{ label: '🗑 Elimina categoria', value: 'del' }] : []), { label: 'Annulla', value: null }, {
@@ -290,7 +304,27 @@ async function editCategory(id) {
 }
 function renumber() { let max = Math.max(0, ...S.categories.map(c => c.num || 0)); S.categories.forEach(c => { if (!c.num) c.num = ++max; }); }
 // filtro elenco atleti nel modale
-document.addEventListener('input', e => { if (e.target.id === 'kQ') { const q = C.strip(e.target.value); $$('#kL label').forEach(l => l.style.display = l.dataset.q.includes(q) ? '' : 'none'); } });
+function kFilter() {
+  if (!$('#kL')) return;
+  const v = id => ($('#' + id) || {}).value || '', num = id => v(id) === '' ? null : +v(id);
+  const q = C.strip(v('kQ')), sx = v('fSx'), ac = v('fAc'), bg = v('fBg'), sp = v('fSp'), cl = v('fCl'), w1 = num('fW1'), w2 = num('fW2'), a1 = num('fA1'), a2 = num('fA2');
+  const free = $('#fFree') && $('#fFree').checked, onlySel = $('#fSel') && $('#fSel').checked;
+  let vis = 0, sel = 0;
+  $$('#kL label').forEach(l => {
+    const d = l.dataset, w = d.w === '' ? null : +d.w, ag = d.age === '' ? null : +d.age, chk = l.querySelector('input').checked;
+    const ok = (!q || d.q.includes(q)) && (!sx || d.sx === sx) && (!ac || d.ac === ac) && (!bg || d.bg === bg) && (!sp || d.sp.split(' ').includes(sp)) && (!cl || d.cl === cl)
+      && (w1 == null || (w != null && w >= w1)) && (w2 == null || (w != null && w <= w2)) && (a1 == null || (ag != null && ag >= a1)) && (a2 == null || (ag != null && ag <= a2))
+      && (!free || d.free === '1' || chk) && (!onlySel || chk);
+    l.style.display = ok ? '' : 'none'; if (ok) vis++; if (chk) sel++;
+  });
+  const cnt = $('#kCnt'); if (cnt) cnt.textContent = vis + ' atleti visibili · ' + sel + ' selezionati';
+}
+// filtri elenco atleti nel modale categoria
+document.addEventListener('input', e => { if (e.target.closest && (e.target.closest('#kFil') || e.target.closest('#kL'))) kFilter(); });
+document.addEventListener('change', e => { if (e.target.closest && (e.target.closest('#kFil') || e.target.closest('#kL'))) kFilter(); });
+document.addEventListener('click', e => {
+  if (e.target.id === 'kAll' || e.target.id === 'kNone') { const on = e.target.id === 'kAll'; $$('#kL label').forEach(l => { if (l.style.display !== 'none') l.querySelector('input').checked = on; }); kFilter(); }
+});
 
 // ---------------- TABELLONE ----------------
 function catSelect(selId, onlyDrawn) {
@@ -350,7 +384,7 @@ function kataOverview(c) {
   const k = c.kata;
   return `<div class="row gap wrap">${k.rounds.map((r, i) => `<div class="card" style="min-width:260px"><h3>${esc(r.name)} ${i === k.current && c.status !== 'conclusa' ? '<span class="pill run">in corso</span>' : r.closed ? '<span class="pill ok">chiuso</span>' : ''}</h3>
    <div class="muted small">Scala ${r.scale ? r.scale[0].toFixed(1) + '–' + r.scale[1].toFixed(1) : ''} ${r.take ? '· passano ' + r.take : ''}</div>
-   ${C.kataRoundRanking(r).map((e, j) => `<div class="entry"><b>${j + 1}.</b> ${esc(nameOf(e.id))}<span class="tot">${e.dq ? 'SQ' : e.total.toFixed(1)}</span></div>`).join('')}
+   ${C.kataRoundRanking(r, k.judges).map((e, j) => `<div class="entry"><b>${j + 1}.</b> ${esc(nameOf(e.id))}<span class="tot">${e.dq ? 'SQ' : e.total.toFixed(1)}</span></div>`).join('')}
    ${r.entries.filter(e => !e.done).map(e => `<div class="entry muted">${esc(nameOf(e.id))}<span class="tot">—</span></div>`).join('')}
    </div>`).join('')}</div><button class="primary" data-k="1">⏱ Vai alla gestione punteggi Kata</button>`;
 }
@@ -516,15 +550,16 @@ async function timeUp() {
   changed();
   const opts = { encho: [{ label: 'Hantei', value: 'hantei' }, { label: 'Avvia Encho-sen', value: 'encho', cls: 'primary' }], sai: [{ label: 'Hantei', value: 'hantei' }, { label: 'Avvia Sai Shiai', value: 'sai', cls: 'primary' }], hikiwake: [{ label: 'Hantei', value: 'hantei' }, { label: 'Hikiwake', value: 'draw', cls: 'primary' }], hantei: [{ label: 'Chiudi', value: null }, { label: 'Hantei', value: 'hantei', cls: 'primary' }] }[r.action];
   const v = await modal('<h3>Tempo scaduto</h3><p>' + esc(r.msg) + '</p>', opts);
-  if (v === 'encho') startEncho(); else if (v === 'sai') startSai(); else if (v === 'hantei') hanteiDialog(r.suggest); else if (v === 'draw') { b.winner = 'draw'; b.decision = 'hikiwake'; changed(); }
+  if (v === 'encho') startEncho(); else if (v === 'sai') startSai(); else if (v === 'hantei') hanteiDialog(r.suggest, r.tieEncho); else if (v === 'draw') { b.winner = 'draw'; b.decision = 'hikiwake'; changed(); }
 }
 function startEncho() { const b = S.bout; snapshot(); stopClock(); b.phase = 'encho'; b.enchoBase = { aka: b.aka.pts, shiro: b.shiro.pts }; b.timeLeft = S.settings.durations.encho * 1000; b.winner = null; b.decision = null; changed(); }
 function startSai() { const b = S.bout; snapshot(); stopClock(); b.phase = 'sai'; b.aka.pts = 0; b.shiro.pts = 0; b.timeLeft = b.duration; b.atoshi = false; b.winner = null; b.decision = null; changed(); }
-async function hanteiDialog(suggest) {
+async function hanteiDialog(suggest, tieEncho) {
   const b = S.bout; const m = C.getMatch(catById(b.catId), b.matchId);
   const v = await modal(`<h3>Hantei — decisione arbitrale</h3><p>Arbitro e giudici votano con le bandierine. Indica il vincitore della maggioranza.${suggest ? '<br><span class="muted small">Atleta in vantaggio: ' + (suggest === 'aka' ? 'AKA' : 'SHIRO') + '</span>' : ''}</p>`,
-    [{ label: 'Annulla', value: null }, { label: '🔴 AKA ' + nameOf(m.aka), value: 'aka', cls: 'primary' }, { label: '⚪ SHIRO ' + nameOf(m.shiro), value: 'shiro', cls: 'blue' }]);
-  if (!v) return; snapshot(); stopClock(); b.winner = v; b.decision = 'hantei'; changed();
+    [{ label: 'Annulla', value: null }].concat(tieEncho ? [{ label: '⚖ Pareggio → Encho-sen', value: 'tie' }] : [], [{ label: '🔴 AKA ' + nameOf(m.aka), value: 'aka', cls: 'primary' }, { label: '⚪ SHIRO ' + nameOf(m.shiro), value: 'shiro', cls: 'blue' }]));
+  if (!v) return;
+  if (v === 'tie') { toast('Pareggio all\'Hantei: Encho-sen'); startEncho(); return; } snapshot(); stopClock(); b.winner = v; b.decision = 'hantei'; changed();
 }
 function confirmResult() {
   const b = S.bout; if (!b || b.confirmed) return; const c = catById(b.catId), m = C.getMatch(c, b.matchId);
@@ -563,46 +598,86 @@ function renderFlagsPanel(el, b, c, m) {
 function renderKataPanel(el) {
   const c = catById(S.kataSel.catId), k = c.kata, r = k.rounds[k.current], n = k.judges;
   const sel = S.kataSel.idx != null ? r.entries[S.kataSel.idx] : null;
-  const ev = sel ? C.kataEval(sel.scores) : null;
+  const ev = sel ? C.kataEval(sel.scores, n) : null;
   const sorted = sel ? sel.scores.map((v, i) => ({ v: +v, i })).filter(x => !isNaN(x.v)).sort((a, b) => a.v - b.v) : [];
-  const excl = sorted.length >= 3 ? [sorted[0].i, sorted[sorted.length - 1].i] : [];
+  const excl = n > 3 && sorted.length >= 3 ? [sorted[0].i, sorted[sorted.length - 1].i] : [];
+  const outS = v => v != null && v !== '' && !isNaN(v) && (+v < r.scale[0] - 0.001 || +v > r.scale[1] + 0.001);
   el.innerHTML = `<div class="row between"><h1>#${c.num} ${esc(c.name)}</h1><div class="row gap"><span class="muted">Kata a punteggio · ${n} giudici</span><button id="kBack">← Esci</button></div></div>
    <div class="row gap wrap" style="margin-bottom:10px">${k.rounds.map((x, i) => `<span class="pill ${i === k.current ? 'run' : x.closed ? 'ok' : ''}">${esc(x.name)} ${x.entries.length ? '(' + x.entries.length + ')' : ''}</span>`).join(' → ')}</div>
    ${c.status === 'conclusa' ? '<div class="banner win">Categoria conclusa. Vedi classifica.</div>' + rankingBox(c) : `
    <div class="grid2">
     <div class="card" style="padding:0"><div style="padding:12px 14px"><b>${esc(r.name)}</b> <span class="muted small">scala ${r.scale[0].toFixed(1)}–${r.scale[1].toFixed(1)} ${r.take ? '· passano i primi ' + r.take : ''}</span></div>
-     ${r.entries.map((e, i) => `<div class="entry ${S.kataSel.idx === i ? 'sel' : ''}" data-e="${i}"><b>${i + 1}</b> ${esc(nameOf(e.id))} <span class="muted small">${esc(clubOf(e.id))}</span><span class="tot">${e.done ? (e.dq ? 'SQ' : C.kataEval(e.scores).total.toFixed(1)) : '—'}</span></div>`).join('')}
+     ${r.entries.map((e, i) => `<div class="entry ${S.kataSel.idx === i ? 'sel' : ''}" data-e="${i}"><b>${i + 1}</b> ${esc(nameOf(e.id))} <span class="muted small">${esc(clubOf(e.id))}</span><span class="tot">${e.done ? (e.dq ? 'SQ' : C.kataEval(e.scores, n).total.toFixed(1)) : '—'}</span></div>`).join('')}
      <div style="padding:12px"><button class="primary" id="kAdv">${k.current === k.rounds.length - 1 ? '🏁 Chiudi finale e classifica' : '➡ Chiudi turno e passa a ' + esc(k.rounds[k.current + 1].name)}</button></div>
     </div>
     <div class="card">${sel ? `<h3>${esc(nameOf(sel.id))} <span class="muted small">${esc(clubOf(sel.id))}</span></h3>
-      <div class="kata-scores">${Array.from({ length: n }, (_, i) => `<input type="number" step="0.1" min="0" max="10" data-j="${i}" class="${excl.includes(i) ? 'x' : ''}" value="${sel.scores[i] ?? ''}" placeholder="G${i + 1}">`).join('')}</div>
-      <p>Totale (scartati il più alto e il più basso): <b style="font-size:22px">${ev.total.toFixed(1)}</b> <span class="muted small">spareggio: ${ev.tb1.toFixed(1)} / ${ev.tb2.toFixed(1)}</span></p>
+      <div class="kata-scores">${Array.from({ length: n }, (_, i) => `<input type="number" step="0.1" min="0" max="10" data-j="${i}" class="${excl.includes(i) ? 'x' : ''} ${outS(sel.scores[i]) ? 'out' : ''}" value="${sel.scores[i] ?? ''}" placeholder="G${i + 1}">`).join('')}</div>
+      <p>Totale ${n > 3 ? '(scartati il più alto e il più basso)' : '(somma dei 3 voti, nessuno scartato)'}: <b style="font-size:22px">${ev.total.toFixed(1)}</b>${n > 3 ? ` <span class="muted small">spareggio: ${ev.tb1.toFixed(1)} / ${ev.tb2.toFixed(1)}</span>` : ''}</p>
+      <p class="small" id="kOut" style="color:#e5484d;${sel.scores.slice(0, n).some(outS) ? '' : 'display:none'}">⚠ Voto fuori scala (${r.scale[0].toFixed(1)}–${r.scale[1].toFixed(1)}): controlla il valore in rosso.</p>
       <div class="row gap wrap"><button class="primary" id="kSave">✔ Registra e mostra</button><button id="kShowAth">📺 Mostra atleta</button><button id="kDQ">Squalifica (0.0)</button><button id="kClr">Azzera</button></div>
-      <p class="muted small">Penalità tipiche: esitazione 0.1 · pausa 0.2 · perdita equilibrio 0.1–0.2 · movimento non eseguito 0.3 (applicate dai giudici nel voto).</p>`
+`
       : '<p class="muted">Seleziona un atleta a sinistra per inserire i voti.</p>'}</div>
    </div>`}`;
   $('#kBack').onclick = () => { S.kataSel = null; render(); pushBoard(); };
   $$('[data-e]').forEach(x => x.onclick = () => { S.kataSel.idx = +x.dataset.e; S.kataSel.show = 'athlete'; renderKataPanel(el); pushBoard(); publishLive(true); setTimeout(() => { const i = $('[data-j="0"]'); i && i.focus(); }, 30); });
   $$('[data-j]').forEach(inp => {
-    inp.onchange = () => { sel.scores[+inp.dataset.j] = inp.value === '' ? undefined : +(+inp.value).toFixed(1); renderKataPanel(el); const nx = $(`[data-j="${+inp.dataset.j + 1}"]`); if (nx) nx.focus(); };
-    inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+    inp.oninput = () => { inp.classList.toggle('out', outS(inp.value === '' ? null : +inp.value)); };
+    inp.onchange = () => { sel.scores[+inp.dataset.j] = inp.value === '' ? undefined : +(+inp.value).toFixed(1); const j = +inp.dataset.j; renderKataPanel(el); const nx = $(`[data-j="${j + 1}"]`) || $('#kSave'); if (nx) nx.focus(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); inp.dispatchEvent(new Event('change')); } };
   });
-  if ($('#kSave')) $('#kSave').onclick = () => {
+  if ($('#kSave')) $('#kSave').onclick = async () => {
     const vals = sel.scores.slice(0, n).filter(v => v != null && !isNaN(v));
     if (vals.length < n) { toast('Inserisci tutti i ' + n + ' voti'); return; }
-    if (vals.some(v => v < r.scale[0] - 0.001 || v > r.scale[1] + 0.001) && !confirm('Alcuni voti sono fuori dalla scala ' + r.scale.join('–') + '. Registrare comunque?')) return;
-    sel.done = true; sel.dq = false; S.kataSel.show = 'score'; save(); renderKataPanel(el); pushBoard(); publishLive(true);
+    if (vals.some(outS)) {
+      const ok = await modal('<h3>Voto fuori scala</h3><p>Scala del turno ' + esc(r.name) + ': <b>' + r.scale[0].toFixed(1) + '–' + r.scale[1].toFixed(1) + '</b>.<br>Voti fuori scala: <b>' + vals.filter(outS).map(v => v.toFixed(1)).join(', ') + '</b></p>',
+        [{ label: '✏ Correggi', value: false, cls: 'primary' }, { label: 'Registra comunque', value: true }]);
+      if (!ok) { const bad = $$('[data-j]').find(i => i.classList.contains('out')); if (bad) { bad.focus(); bad.select(); } return; }
+    }
+    sel.done = true; sel.dq = false; delete r.tieMode; S.kataSel.show = 'score'; save(); renderKataPanel(el); pushBoard(); publishLive(true);
   };
   if ($('#kShowAth')) $('#kShowAth').onclick = () => { S.kataSel.show = 'athlete'; pushBoard(); publishLive(true); };
   if ($('#kDQ')) $('#kDQ').onclick = async () => { if (await confirmBox('Squalificare l\'atleta (punteggio 0.0)?')) { sel.dq = true; sel.done = true; sel.scores = Array(n).fill(0); S.kataSel.show = 'score'; save(); renderKataPanel(el); pushBoard(); } };
-  if ($('#kClr')) $('#kClr').onclick = () => { sel.scores = []; sel.done = false; sel.dq = false; save(); renderKataPanel(el); };
+  if ($('#kClr')) $('#kClr').onclick = () => { sel.scores = []; sel.done = false; sel.dq = false; delete r.tieMode; save(); renderKataPanel(el); };
   if ($('#kAdv')) $('#kAdv').onclick = async () => {
+    if (r.entries.some(e => !e.done)) { toast('Ci sono atleti senza punteggio nel turno.'); return; }
+    if (k.current < k.rounds.length - 1 && !r.tieMode) {
+      const ties = C.kataTies(r, n);
+      if (ties.length) {
+        const list = ties.map(g => '<li>' + g.map(e => esc(nameOf(e.id))).join(' · ') + ' — <b>' + g[0].total.toFixed(1) + '</b></li>').join('');
+        const v = await modal('<h3>Parità nel turno ' + esc(r.name) + '</h3><ul>' + list + '</ul><p>Come vuoi risolvere?</p>',
+          [{ label: 'Annulla', value: null }, { label: '1 · Regola FESIK', value: 'fesik', cls: 'primary' }, { label: '2 · Passano entrambi', value: 'both' }, { label: '3 · Ripetere la prova', value: 'repeat' }]);
+        if (!v) return;
+        if (v === 'repeat') { // spareggio: nuovi voti per gli atleti pari, il risultato decide l'ordine
+          const tied = new Set(ties.flat().map(e => e.id));
+          r.repeat = (r.repeat || 0) + 1;
+          r.entries.forEach(e => { if (tied.has(e.id)) { e.prev = (e.prev || []).concat([e.scores]); e.prevTotal = C.kataEval(e.scores, n).total; } });
+          kataTieRepeat(c, r, ties, el); return;
+        }
+        r.tieMode = v;
+      } else r.tieMode = 'fesik';
+    }
     const res = C.kataAdvance(c);
     if (!res.ok) { toast(res.msg); return; }
     publishAllDebounced();
     S.kataSel.idx = null; save(); renderKataPanel(el);
     if (res.finished) { S.showRanking = c.id; S.kataSel = null; pushBoard(); publishLive(true); render(); toast('Classifica pronta'); }
   };
+}
+
+// spareggio kata: si ripete la prova solo tra gli atleti pari; il nuovo punteggio ordina il gruppo
+async function kataTieRepeat(c, r, ties, el) {
+  const n = c.kata.judges;
+  for (const g of ties) {
+    const rows = g.map((e, gi) => '<div class="row gap" style="margin:6px 0"><b style="min-width:180px">' + esc(nameOf(e.id)) + '</b>' + Array.from({ length: n }, (_, i) => '<input type="number" step="0.1" style="width:64px" data-tr="' + gi + '" data-tj="' + i + '" placeholder="G' + (i + 1) + '">').join('') + '</div>').join('');
+    const v = await modal('<h3>Ripetizione prova — parità a ' + g[0].total.toFixed(1) + '</h3><p class="muted small">Inserisci i voti della prova ripetuta. Conta solo l\'ordine tra questi atleti.</p>' + rows,
+      [{ label: 'Annulla', value: null }, { label: '✔ Conferma spareggio', cls: 'primary', value: () => g.map((e, gi) => $$('[data-tr="' + gi + '"]').map(i => i.value === '' ? NaN : +i.value)) }]);
+    if (!v) { toast('Spareggio annullato'); renderKataPanel(el); return; }
+    if (v.some(sc => sc.some(isNaN))) { toast('Inserisci tutti i voti dello spareggio'); return kataTieRepeat(c, r, [g], el); }
+    const res = g.map((e, gi) => ({ e, t: C.kataEval(v[gi], n) })).sort((a, b) => b.t.total - a.t.total || b.t.tb1 - a.t.tb1 || b.t.tb2 - a.t.tb2);
+    if (res.length > 1 && res[0].t.total === res[1].t.total && res[0].t.tb1 === res[1].t.tb1 && res[0].t.tb2 === res[1].t.tb2) { toast('Ancora parità: ripetere di nuovo'); return kataTieRepeat(c, r, [g], el); }
+    res.forEach((x, i) => { const en = r.entries.find(q => q.id === x.e.id); en.tie = i + 1; en.tieScores = v[g.indexOf(x.e)]; });
+  }
+  r.tieMode = 'skip'; save(); toast('Spareggio registrato'); renderKataPanel(el);
 }
 
 // --- scorciatoie da tastiera ---
@@ -639,11 +714,11 @@ function boardData() {
   if (S.kataSel && catById(S.kataSel.catId) && catById(S.kataSel.catId).format === 'kata-punteggio') {
     const c = catById(S.kataSel.catId), k = c.kata, r = k.rounds[k.current], e = S.kataSel.idx != null ? r.entries[S.kataSel.idx] : null;
     if (e) {
-      const ev = C.kataEval(e.scores || []);
+      const ev = C.kataEval(e.scores || [], k.judges);
       const sorted = (e.scores || []).map((v, i) => ({ v: +v, i })).filter(x => !isNaN(x.v)).sort((a, b) => a.v - b.v);
-      return Object.assign(base, { mode: 'kata', category: c.name, round: r.name, athlete: nameOf(e.id), club: clubOf(e.id), belt: (byId[e.id] || {}).cintura || '', show: S.kataSel.show, scores: e.done ? e.scores : [], excluded: e.done && sorted.length >= 3 ? [sorted[0].i, sorted[sorted.length - 1].i] : [], total: e.done ? (e.dq ? 0 : ev.total) : null, dq: !!e.dq, judges: k.judges, rank: C.kataRoundRanking(r).slice(0, 8).map(x => ({ n: nameOf(x.id), t: x.dq ? 0 : x.total })) });
+      return Object.assign(base, { mode: 'kata', category: c.name, round: r.name, athlete: nameOf(e.id), club: clubOf(e.id), belt: (byId[e.id] || {}).cintura || '', show: S.kataSel.show, scores: e.done ? e.scores : [], excluded: e.done && k.judges > 3 && sorted.length >= 3 ? [sorted[0].i, sorted[sorted.length - 1].i] : [], total: e.done ? (e.dq ? 0 : ev.total) : null, dq: !!e.dq, judges: k.judges, rank: C.kataRoundRanking(r, k.judges).slice(0, 8).map(x => ({ n: nameOf(x.id), t: x.dq ? 0 : x.total })) });
     }
-    return Object.assign(base, { mode: 'kataList', category: c.name, round: r.name, rank: C.kataRoundRanking(r).map(x => ({ n: nameOf(x.id), c: clubOf(x.id), t: x.total })), waiting: r.entries.filter(x => !x.done).map(x => nameOf(x.id)) });
+    return Object.assign(base, { mode: 'kataList', category: c.name, round: r.name, rank: C.kataRoundRanking(r, k.judges).map(x => ({ n: nameOf(x.id), c: clubOf(x.id), t: x.total })), waiting: r.entries.filter(x => !x.done).map(x => nameOf(x.id)) });
   }
   if (S.bout) {
     const b = S.bout, c = catById(b.catId), m = C.getMatch(c, b.matchId);
@@ -1095,7 +1170,7 @@ async function connectSlave(url, pin, auto) {
   disconnectSlave(true);
   try {
     const info = await (await fetch(url + '/info')).json();
-    if (info.app !== 'karate-torneo-fesik') throw new Error('non è un master del programma');
+    if (info.app !== 'software-karate-forum' && info.app !== 'karate-torneo-fesik') throw new Error('non è un master del programma');
     const t = await fetch(url + '/cat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KT-Pin': pin }, body: '{}' });
     if (t.status === 403) throw new Error('PIN errato');
     NET.masterName = info.name + (info.tournament ? ' · ' + info.tournament : '');
@@ -1347,12 +1422,14 @@ function renderRegole() {
   <div class="card"><h3>Formula e tempi</h3><div class="grid2">
     <label class="f">Kumite (4+ atleti)<select id="rF"><option value="recupero">Eliminazione diretta con recupero</option><option value="semplice">Eliminazione diretta, 3° pari merito</option></select></label>
     <label class="f">Girone all'italiana fino a N atleti<input type="number" id="rRR" min="2" max="6" value="${st.roundRobinMax}"></label>
-    <label class="f">Kata<select id="rK"><option value="punteggio">A punteggio (scarto alto/basso)</option><option value="bandierine">A bandierine (eliminazione)</option></select></label>
+    <label class="f">Kata<select id="rK"><option value="punteggio">A punteggio (5 giudici: scarto alto/basso · 3 giudici: somma)</option><option value="bandierine">A bandierine (eliminazione)</option></select></label>
     <label class="f">Giudici kata<select id="rJ"><option value="3">3 (arbitro + 2)</option><option value="5">5 (arbitro + 4)</option></select></label>
     <label class="f">Nihon (secondi)<input type="number" id="rD1" value="${st.durations.nihon}"></label>
     <label class="f">Sanbon/Ippon eliminatorie (s)<input type="number" id="rD2" value="${st.durations.elim}"></label>
     <label class="f">Semifinali e finali (s)<input type="number" id="rD3" value="${st.durations.finals}"></label>
     <label class="f">Encho-sen (s)<input type="number" id="rD4" value="${st.durations.encho}"></label>
+    <label class="f">Scala voti kata eliminatorie<input id="rS1" value="${st.kataScales.Eliminatorie.map(x => (+x).toFixed(1)).join('–')}"></label>
+    <label class="f">Scala voti kata finale<input id="rS2" value="${st.kataScales.Finale.map(x => (+x).toFixed(1)).join('–')}"></label>
   </div><label><input type="checkbox" id="rSep" ${st.separateClubs !== false ? 'checked' : ''}> Nel sorteggio separa gli atleti della stessa società</label></div>
   </div>
   <div class="row gap"><button class="primary" id="rSave">Salva regole</button><button id="rReset">Ripristina valori FESIK</button></div>`;
@@ -1365,15 +1442,26 @@ function renderRegole() {
       st.splitKataByStyle = $('#rStyle').checked; st.kumiteFormat = $('#rF').value; st.kataSystem = $('#rK').value; st.kataJudges = +$('#rJ').value; st.roundRobinMax = +$('#rRR').value || 3;
       st.durations = { nihon: +$('#rD1').value || 90, elim: +$('#rD2').value || 120, finals: +$('#rD3').value || 180, encho: +$('#rD4').value || 60 };
       st.separateClubs = $('#rSep').checked;
+      const sc = v => { const m = v.replace(/,/g, '.').match(/(\d+(?:\.\d+)?)\s*[–\-]\s*(\d+(?:\.\d+)?)/); if (!m) throw 0; return [+m[1], +m[2]]; };
+      st.kataScales = { Eliminatorie: sc($('#rS1').value), Finale: sc($('#rS2').value) };
       save(); toast('Regole salvate — rigenera le categorie per applicarle');
     } catch (e) { toast('Errore nel formato'); }
   };
-  $('#rReset').onclick = async () => { if (await confirmBox('Ripristinare le regole predefinite FESIK?')) { S.settings = JSON.parse(JSON.stringify(C.DEFAULT_SETTINGS)); save(); renderRegole(); } };
+  $('#rReset').onclick = async () => { if (await confirmBox('Ripristinare le regole predefinite del Regolamento FESIK?')) { S.settings = JSON.parse(JSON.stringify(C.DEFAULT_SETTINGS)); save(); renderRegole(); } };
+}
+
+// aggiorna le impostazioni salvate con le versioni precedenti
+function fixSettings() {
+  S.settings = Object.assign(JSON.parse(JSON.stringify(C.DEFAULT_SETTINGS)), S.settings || {});
+  const ks = S.settings.kataScales || {};
+  if (!ks.Eliminatorie || (ks.Eliminatorie[0] === 5 && ks.Eliminatorie[1] === 7)) ks.Eliminatorie = [6, 8];
+  if (!ks.Finale) ks.Finale = [7, 9];
+  delete ks.Semifinale; S.settings.kataScales = ks;
 }
 
 // ---------------- avvio ----------------
 (async function init() {
-  try { const d = KT.autosaveRead && await KT.autosaveRead(); if (d) { S = Object.assign(blankState(), JSON.parse(d)); S.settings = Object.assign(JSON.parse(JSON.stringify(C.DEFAULT_SETTINGS)), S.settings); } } catch (e) { }
+  try { const d = KT.autosaveRead && await KT.autosaveRead(); if (d) { S = Object.assign(blankState(), JSON.parse(d)); fixSettings(); } } catch (e) { }
   if (S.bout) S.bout.running = false;
   if (!S.graphics) S.graphics = defaultGraphics();
   reindex(); render(); updateOnAir(); netInit();

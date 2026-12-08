@@ -1,4 +1,4 @@
-# Karate Torneo FESIK — storico del progetto
+# Software Karate Forum — storico del progetto
 
 Riepilogo della conversazione con Claude (21–23 novembre 2026), da usare per riprendere il lavoro in futuro.
 Basta allegare questo file e lo zip dei sorgenti a una nuova chat e scrivere cosa si vuole cambiare.
@@ -57,10 +57,10 @@ Basta allegare questo file e lo zip dei sorgenti a una nuova chat e scrivere cos
 
 ## File consegnati
 
-- `KarateTorneoFESIK_Windows_v1.3.zip` — programma
-- `KarateTorneoFESIK_sorgenti_v1.3.zip` — codice sorgente
-- `Guida_Karate_Torneo_FESIK.pdf` — guida completa
-- `Storico_progetto_Karate_Torneo_FESIK.md` — questo file
+- `SoftwareKarateForum_Windows_v1.3.zip` — programma
+- `SoftwareKarateForum_sorgenti_v1.3.zip` — codice sorgente
+- `Guida_Software_Karate_Forum.pdf` — guida completa
+- `Storico_progetto_Software_Karate_Forum.md` — questo file
 
 ## Aggiornamento 23/11 – versione 1.3
 
@@ -100,3 +100,16 @@ Basta allegare questo file e lo zip dei sorgenti a una nuova chat e scrivere cos
 - Nuove regole Firebase: `{"rules":{"tornei":{".read":true},".write":false}}`; il programma avvisa se i dati riservati sono leggibili dal pubblico.
 - Release con nomi file fissi (link /releases/latest/download/... sempre validi).
 - Provato con due istanze del programma e un finto Firebase: sincronizzazione via internet (risultato slave → master, riordino master → slave, presenza) e rete locale con pubblicazione del live dello slave da parte del master.
+
+## Aggiornamento 08/12 – versione 1.6: Software Karate Forum
+
+- Emilio ha consegnato due fogli scritti a mano con correzioni e modifiche; chiarimenti: parità kata "qualunque parità", Sanbon in parità "Hantei, se pari all'Hantei Encho-sen", kata "solo due turni", nuovo nome "Software Karate Forum" (togliere FESIK tranne il regolamento).
+- Nuovo nome del programma: **Software Karate Forum** (finestre, file scaricabili `SoftwareKarateForum_*.zip`, guide, README). Restano i riferimenti al Regolamento FESIK. Alla prima apertura il programma recupera torneo salvato e account della versione precedente (cartella "Karate Torneo FESIK").
+- Kata: voto fuori scala colorato di rosso mentre si scrive; alla registrazione una finestra interna chiede "Correggi" o "Registra comunque" (prima c'era la finestra di sistema, che rallentava e bloccava il programma).
+- Kata con 3 giudici: nessun voto scartato, si sommano tutti e tre; con 5 giudici resta lo scarto del più alto e del più basso.
+- Tolta la scritta "Penalità tipiche…" dal pannello kata.
+- Kata in due turni: Eliminatorie 6,0–8,0 e Finale 7,0–9,0 (niente semifinale); scale modificabili nella scheda Regole. I tornei salvati con la vecchia scala 5–7 vengono aggiornati.
+- Parità nelle eliminatorie kata: per qualunque parità compare la finestra con 1 · Regola FESIK, 2 · Passano entrambi, 3 · Ripetere la prova (voti della prova ripetuta solo per gli atleti pari).
+- Kumite Shobu Sanbon in parità a fine tempo: Hantei; nella finestra dell'Hantei c'è "Pareggio → Encho-sen".
+- Categorie a mano: nella finestra della categoria filtri su sesso, classe d'età, cinture, specialità, società, peso, età, "solo senza categoria", "solo selezionati" e pulsanti "Seleziona/Deseleziona i visibili". Corretto anche un difetto: aprendo una categoria di kata la specialità si mostrava come kumite.
+- Sorteggio kumite: gli atleti della stessa società vengono divisi a metà tra parte alta e bassa del tabellone, poi tra i quarti (provato su 1.000 sorteggi: squilibrio massimo di 1 atleta solo con numeri dispari).

@@ -1,4 +1,4 @@
-# Karate Torneo FESIK
+# Software Karate Forum
 
 **Software gratuito per Windows e Mac che gestisce un torneo di karate con il regolamento FESIK dall'inizio alla fine:** lista atleti da Excel, categorie, sorteggio, tabellone degli incontri, punteggio live sul televisore via HDMI, grafiche per il pubblico e risultati in diretta su internet.
 
@@ -10,14 +10,14 @@ Ultima versione: **[pagina dei download](https://github.com/audiouser69-commits/
 
 | Sistema | File |
 | --- | --- |
-| Windows 10/11 | [KarateTorneoFESIK_Windows.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/KarateTorneoFESIK_Windows.zip) |
-| Mac con chip Apple (M1–M4) | [KarateTorneoFESIK_Mac_AppleSilicon.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/KarateTorneoFESIK_Mac_AppleSilicon.zip) |
-| Mac con processore Intel | [KarateTorneoFESIK_Mac_Intel.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/KarateTorneoFESIK_Mac_Intel.zip) |
+| Windows 10/11 | [SoftwareKarateForum_Windows.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/SoftwareKarateForum_Windows.zip) |
+| Mac con chip Apple (M1–M4) | [SoftwareKarateForum_Mac_AppleSilicon.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/SoftwareKarateForum_Mac_AppleSilicon.zip) |
+| Mac con processore Intel | [SoftwareKarateForum_Mac_Intel.zip](https://github.com/audiouser69-commits/karate-torneo-fesik/releases/latest/download/SoftwareKarateForum_Mac_Intel.zip) |
 
 Guide in PDF:
-[guida completa Windows](docs/Guida_Karate_Torneo_FESIK.pdf) ·
-[guida completa Mac](docs/Guida_Karate_Torneo_FESIK_Mac.pdf) ·
-[installazione Mac passo per passo](docs/Installazione_Mac_Apple_Silicon_Karate_Torneo_FESIK.pdf)
+[guida completa Windows](docs/Guida_Software_Karate_Forum.pdf) ·
+[guida completa Mac](docs/Guida_Software_Karate_Forum_Mac.pdf) ·
+[installazione Mac passo per passo](docs/Installazione_Mac_Apple_Silicon_Software_Karate_Forum.pdf)
 
 ## Indice
 
@@ -46,10 +46,10 @@ Guide in PDF:
 | --- | --- |
 | Import atleti | Da Excel (.xlsx, .xls, .csv, .ods), con modello pronto da compilare |
 | Categorie automatiche | Per specialità, classe d'età FESIK, sesso, cinture, peso (kumite), stile (kata) |
-| Sorteggio | Atleti della stessa società tenuti lontani; bye automatici |
+| Sorteggio | Atleti della stessa società divisi a metà tra le due parti del tabellone (poi tra i quarti); bye automatici |
 | Formule di gara | Finale diretta, girone all'italiana, eliminazione diretta con o senza recupero |
-| Kumite | Shobu Sanbon, Nihon, Ippon; penalità Jogai, Atenai, Mubobi; Encho-sen, Sai Shiai, Hantei, Hikiwake |
-| Kata | A punteggio (3 o 5 giudici, scarto del voto più alto e più basso) oppure a bandierine |
+| Kumite | Shobu Sanbon, Nihon, Ippon; penalità Jogai, Atenai, Mubobi; Hantei con pareggio → Encho-sen, Sai Shiai, Hikiwake |
+| Kata | A punteggio (5 giudici: scarto del voto più alto e più basso · 3 giudici: somma dei tre voti), con scelta in caso di parità; oppure a bandierine |
 | Tabellone TV | Su televisore o monitor via HDMI, a schermo intero, con segnali sonori |
 | Grafiche evento | Schermate per il pubblico con testo e figure in pixel art, programma delle fasi, QR code |
 | Risultati online | Pagina pubblica gratuita con incontri in diretta, tabelloni, classifiche e medagliere |
@@ -61,15 +61,15 @@ Funziona anche senza internet: la rete serve solo per i risultati online.
 
 ## Installazione
 
-**Windows:** estrai lo zip e apri `Karate Torneo FESIK.exe`. Il programma non ha una firma digitale a pagamento: se Windows mostra "PC protetto", clicca **Ulteriori informazioni → Esegui comunque**.
+**Windows:** estrai lo zip e apri `Software Karate Forum.exe`. Il programma non ha una firma digitale a pagamento: se Windows mostra "PC protetto", clicca **Ulteriori informazioni → Esegui comunque**.
 
 **Mac:** apri lo zip e trascina l'app nella cartella **Applicazioni**. Al primo avvio, se macOS la blocca, vai in **Impostazioni di Sistema → Privacy e sicurezza → Apri comunque**. Se dice che l'app "è danneggiata", esegui una volta nel Terminale:
 
 ```
-xattr -cr "/Applications/Karate Torneo FESIK.app" && codesign --force --deep -s - "/Applications/Karate Torneo FESIK.app"
+xattr -cr "/Applications/Software Karate Forum.app" && codesign --force --deep -s - "/Applications/Software Karate Forum.app"
 ```
 
-La [guida di installazione per Mac](docs/Installazione_Mac_Apple_Silicon_Karate_Torneo_FESIK.pdf) spiega ogni passaggio per chi non è esperto.
+La [guida di installazione per Mac](docs/Installazione_Mac_Apple_Silicon_Software_Karate_Forum.pdf) spiega ogni passaggio per chi non è esperto.
 
 ## La giornata di gara
 
@@ -123,7 +123,12 @@ L'elenco è l'**ordine di gara**: le categorie vengono chiamate dall'alto verso 
 
 - rinominare la categoria e cambiare il tipo di kumite o il numero di finalisti del kata;
 - **unirla a un'altra** categoria;
-- aggiungere o togliere atleti;
+- aggiungere o togliere atleti, con i **filtri** su sesso, classe d'età, cinture, specialità, società, peso, età e "solo atleti senza categoria".
+
+Con **+ Nuova categoria** si crea una categoria a mano: si filtra l'elenco generale degli atleti, si premono **Seleziona i visibili** (o si spuntano uno a uno) e si salva.
+
+![Nuova categoria a mano con i filtri](docs/img/categoria-manuale.jpg)
+
 - assegnarla a un tatami.
 
 ## Sorteggio e formule di gara
@@ -135,9 +140,9 @@ L'elenco è l'**ordine di gara**: le categorie vengono chiamate dall'alto verso 
 | fino a 3 (impostabile) | Girone all'italiana | 2 punti vittoria, 1 pareggio; poi scontro diretto e punti segnati |
 | 4 o più | Eliminazione diretta con recupero (predefinita) | 1°, 2° e due 3° dai recuperi |
 | 4 o più | Eliminazione diretta semplice | 1°, 2° e due 3° pari merito |
-| Kata a punteggio | Eliminatorie → Semifinale → Finale | Dalla finale, poi dai turni precedenti |
+| Kata a punteggio | Eliminatorie → Finale (solo Finale se gli atleti sono pochi) | Dalla finale, poi dalle eliminatorie |
 
-- Gli atleti della stessa società vengono messi il più lontano possibile nel tabellone.
+- Gli atleti della stessa società vengono divisi circa a metà tra la parte alta e la parte bassa del tabellone, poi tra i quarti, così si incontrano il più tardi possibile.
 - **Recuperi:** quando sono noti i finalisti, gli atleti battuti da ciascun finalista vengono ripescati; i vincitori dei due recuperi sono terzi.
 
 ## Tabellone degli incontri
@@ -169,7 +174,7 @@ Si apre dalla scheda **Incontro live** (elenco "Prossimi incontri" → **Carica*
 | Durata | Nihon 1:30; Sanbon/Ippon 2:00 in eliminatoria, 3:00 in semifinale e finale |
 | Ultimi 30 secondi | Segnale acustico e scritta ATOSHI BARAKU |
 | Fine tempo con vantaggio | Vince chi è avanti |
-| Fine tempo in parità | Sanbon: Encho-sen 1 minuto · Ippon: Sai Shiai · Nihon: Hantei · girone: Hikiwake o Hantei |
+| Fine tempo in parità | Sanbon: Hantei; se anche l'Hantei è in parità, Encho-sen 1 minuto · Ippon: Sai Shiai · Nihon: Hantei · girone: Hikiwake o Hantei |
 | Penalità | Contatori Jogai, Atenai, Mubobi; le conseguenze le decide l'arbitro (pulsante "Vince AKA/SHIRO") |
 
 Il risultato diventa definitivo con **Conferma e registra**; poi il programma carica da solo l'incontro successivo.
@@ -178,13 +183,21 @@ Il risultato diventa definitivo con **Conferma e registra**; poi il programma ca
 
 ![Inserimento voti kata](docs/img/incontro-kata.jpg)
 
-**A punteggio:** si seleziona l'atleta (sul televisore compaiono nome, società e cintura), si inseriscono i voti dei giudici e si registra. Il programma scarta il voto più alto e il più basso e somma gli altri; in parità conta il totale con il voto più basso, poi con il più alto.
+**A punteggio:** si seleziona l'atleta (sul televisore compaiono nome, società e cintura), si inseriscono i voti dei giudici e si registra. 
+
+- **5 giudici:** il programma scarta il voto più alto e il più basso e somma gli altri tre.
+- **3 giudici:** nessun voto scartato, si sommano tutti e tre.
+- Un voto fuori dalla scala del turno diventa **rosso** mentre lo scrivi; alla registrazione il programma chiede se correggerlo o registrarlo comunque.
+- **Parità in eliminatoria:** chiudendo il turno, per ogni parità compare una finestra con tre scelte: **1 · Regola FESIK** (vale il voto più basso, poi il più alto), **2 · Passano entrambi** al turno successivo, **3 · Ripetere la prova** (si inseriscono i voti della prova ripetuta solo per gli atleti pari).
 
 | Turno | Scala dei voti |
 | --- | --- |
-| Eliminatorie | 5,0 – 7,0 |
-| Semifinale | 6,0 – 8,0 |
+| Eliminatorie | 6,0 – 8,0 |
 | Finale | 7,0 – 9,0 |
+
+Le scale si possono cambiare nella scheda **Regole**.
+
+![Parità nelle eliminatorie](docs/img/kata-parita.jpg)
 
 Finalisti: 8 per i Ragazzi, 6 per le altre classi. Nei turni successivi gli atleti eseguono dal peggiore al migliore.
 
@@ -312,7 +325,7 @@ I valori predefiniti vengono dal Regolamento arbitrale FESIK aggiornato al 15/02
 | Cinture | Colorate · marroni e nere |
 | Kumite con 4 o più atleti | Eliminazione diretta con recupero |
 | Girone all'italiana | Fino a 3 atleti |
-| Kata | A punteggio, 5 giudici, diviso per stile |
+| Kata | A punteggio, 5 giudici, diviso per stile; scale 6,0–8,0 (eliminatorie) e 7,0–9,0 (finale) |
 | Tempi | Nihon 90", eliminatorie 120", semifinali e finali 180", Encho-sen 60" |
 
 ## Salvataggi
