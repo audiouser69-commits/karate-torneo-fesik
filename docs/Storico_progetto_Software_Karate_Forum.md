@@ -113,3 +113,8 @@ Basta allegare questo file e lo zip dei sorgenti a una nuova chat e scrivere cos
 - Kumite Shobu Sanbon in parità a fine tempo: Hantei; nella finestra dell'Hantei c'è "Pareggio → Encho-sen".
 - Categorie a mano: nella finestra della categoria filtri su sesso, classe d'età, cinture, specialità, società, peso, età, "solo senza categoria", "solo selezionati" e pulsanti "Seleziona/Deseleziona i visibili". Corretto anche un difetto: aprendo una categoria di kata la specialità si mostrava come kumite.
 - Sorteggio kumite: gli atleti della stessa società vengono divisi a metà tra parte alta e bassa del tabellone, poi tra i quarti (provato su 1.000 sorteggi: squilibrio massimo di 1 atleta solo con numeri dispari).
+
+## Aggiornamento 17/12 – versione 1.6.1: punteggio numerico esatto
+
+- Emilio preferisce vedere subito il punteggio numerico esatto quando un atleta fa ippon; scelta: tutto in waza-ari (ippon = 2, waza-ari = 1; 1 ippon + 1 waza-ari = 3).
+- Televisore, sito live, tabellone degli incontri e pannello dell'operatore mostrano il numero esatto; tolti "+ WAZA-ARI" e il ½. Nel pannello dell'operatore resta sotto il numero il dettaglio ippon + waza-ari.

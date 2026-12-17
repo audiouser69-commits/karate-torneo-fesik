@@ -128,7 +128,7 @@ function liveView() {
     if (d.mode === 'kumite' || d.mode === 'flags') {
       let t = d.timeLeft; if (d.running && recv[k]) t -= Date.now() - recv[k];
       const center = d.mode === 'kumite' ? `<div class="clock"><b data-clock="${k}">${fmt(t)}</b><small>${d.phase === 'encho' ? 'ENCHO-SEN' : d.running ? 'HAJIME' : 'YAME'}</small></div>` : '<div class="clock"><b>KATA</b><small>BANDIERINE</small></div>';
-      const sc = s => d.mode === 'kumite' ? `${s.ippon}${s.wazaari ? '<span class="wz">+ WAZA-ARI</span>' : ''}` : (d.flagsShown ? (s === d.aka ? d.flags.aka : d.flags.shiro) : '');
+      const sc = s => d.mode === 'kumite' ? `${s.pts != null ? s.pts : s.ippon * 2 + s.wazaari}` : (d.flagsShown ? (s === d.aka ? d.flags.aka : d.flags.shiro) : '');
       body = `<div class="sides"><div class="side aka"><div class="n">${esc(d.aka.name)}</div><div class="c">${esc(d.aka.club)}</div><div class="sc">${sc(d.aka)}</div><div class="pen">${d.mode === 'kumite' ? pens(d.aka) : ''}</div></div>${center}<div class="side shiro"><div class="n">${esc(d.shiro.name)}</div><div class="c">${esc(d.shiro.club)}</div><div class="sc">${sc(d.shiro)}</div><div class="pen">${d.mode === 'kumite' ? pens(d.shiro, true) : ''}</div></div></div>`
         + (d.winner ? `<div class="win">🏁 ${d.winner === 'draw' ? 'Hikiwake' : 'Vince ' + esc(d[d.winner].name)} ${d.decision ? '· ' + esc(d.decision) : ''}</div>` : '');
     } else if (d.mode === 'kata') {
@@ -152,7 +152,7 @@ function catsList() {
   return `<input id="f" placeholder="Cerca categoria, atleta o società…" value="${esc(filter)}"><div class="card list">${list.map(c => `<div class="r" data-c="${c.id}"><span><span class="pill ${c.discipline}">${c.discipline}</span> <b>#${c.num}</b> ${esc(c.name)} <span class="muted">(${c.count})</span></span>${stPill(c)}</div>`).join('') || '<div class="empty">Nessuna categoria</div>'}</div>`;
 }
 function mbox(m) {
-  const pt = v => Math.floor(v / 2) + (v % 2 ? '½' : ''); const sa = m.sc && m.sc[2] !== 'bye' ? pt(m.sc[0]) : '', ss = m.sc && m.sc[2] !== 'bye' ? pt(m.sc[1]) : '';
+  const pt = v => v; const sa = m.sc && m.sc[2] !== 'bye' ? pt(m.sc[0]) : '', ss = m.sc && m.sc[2] !== 'bye' ? pt(m.sc[1]) : '';
   return `<div class="m"><div class="a ${m.w === 'aka' ? 'w' : ''}"><span>${nm(m.a)}<span class="club">${m.a ? esc(m.a.c) : ''}</span></span><span>${sa}</span></div><div class="s ${m.w === 'shiro' ? 'w' : ''}"><span>${nm(m.s)}<span class="club">${m.s ? esc(m.s.c) : ''}</span></span><span>${ss}</span></div></div>`;
 }
 function catView(c) {

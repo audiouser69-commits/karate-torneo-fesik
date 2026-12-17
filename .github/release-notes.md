@@ -12,6 +12,9 @@ L'app ha una firma ad-hoc ma non è autenticata da Apple. Dopo averla trascinata
 xattr -cr "/Applications/Software Karate Forum.app" && codesign --force --deep -s - "/Applications/Software Karate Forum.app"
 ```
 
+### Novità v1.6.1
+- Kumite: televisore, sito live e tabellone mostrano subito il **punteggio numerico esatto** (ippon = 2, waza-ari = 1; es. 1 ippon + 1 waza-ari = 3) al posto di "+ WAZA-ARI" e del ½.
+
 ### Novità v1.6
 - Nuovo nome: **Software Karate Forum** (il torneo salvato e gli account della versione precedente vengono recuperati da soli).
 - Kata: voto fuori scala in rosso e avviso interno al programma (niente più blocchi); con **3 giudici** si sommano tutti i voti senza scarti; tolta la scritta "Penalità tipiche".

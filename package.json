@@ -1,6 +1,6 @@
 {
   "name": "software-karate-forum",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Software Karate Forum - gestione tornei di karate (regolamento FESIK)",
   "main": "main.js",
   "scripts": {

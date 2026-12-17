@@ -149,7 +149,7 @@ Con **+ Nuova categoria** si crea una categoria a mano: si filtra l'elenco gener
 
 ![Tabellone con recuperi](docs/img/scheda-tabellone.jpg)
 
-Mostra turni, recuperi o girone con punteggi e vincitori. Il punteggio è in Ippon: ½ indica un Waza-ari (es. 2½). Cliccando un incontro da disputare lo si carica nell'Incontro live. Un risultato già registrato si può annullare, se il turno successivo non è stato giocato. Il tabellone si può stampare.
+Mostra turni, recuperi o girone con punteggi e vincitori. Il punteggio è in punti: ippon = 2, waza-ari = 1 (es. 1 ippon e 1 waza-ari = 3). Cliccando un incontro da disputare lo si carica nell'Incontro live. Un risultato già registrato si può annullare, se il turno successivo non è stato giocato. Il tabellone si può stampare.
 
 ## Incontro live: kumite
 
@@ -216,7 +216,7 @@ Disposizione del kumite:
 - in alto il tatami, la categoria e il suo numero, preso in automatico;
 - AKA a sinistra e SHIRO a destra, con nome e società;
 - il tempo al centro;
-- in basso le penalità JOGAI, ATENAI, MUBOBI e il punteggio. "+ WAZA-ARI" indica mezzo punto in più.
+- in basso le penalità JOGAI, ATENAI, MUBOBI e il punteggio in punti esatti (ippon = 2, waza-ari = 1).
 
 Il tabellone mostra anche kata, classifiche e, tra un incontro e l'altro, i prossimi incontri.
 

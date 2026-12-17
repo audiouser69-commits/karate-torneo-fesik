@@ -353,7 +353,7 @@ function renderTabellone() {
   $$('[data-k]').forEach(el => el.onclick = () => { S.kataSel = { catId: c.id }; show('incontro'); });
   $$('[data-tie]').forEach(el => el.onchange = () => { c.rrTie = c.rrTie || {}; c.rrTie[el.dataset.tie] = +el.value || 0; C.computeRanking(c); save(); renderTabellone(); });
 }
-function scoreTxt(m) { if (!m.result) return ['', '']; const r = m.result; if (r.decision === 'bye') return ['', '']; if (r.flags) return [r.flags.aka, r.flags.shiro]; const f = p => { const s = C.splitPts(p || 0); return s.ippon + (s.wazaari ? '½' : ''); }; return [f(r.akaPts), f(r.shiroPts)]; }
+function scoreTxt(m) { if (!m.result) return ['', '']; const r = m.result; if (r.decision === 'bye') return ['', '']; if (r.flags) return [r.flags.aka, r.flags.shiro]; return [r.akaPts || 0, r.shiroPts || 0]; }
 function decTxt(m) { const d = m.result && m.result.decision; return d && d !== 'bye' && d !== 'punti' ? d : ''; }
 function matchBox(m) {
   const [sa, ss] = scoreTxt(m);
@@ -428,7 +428,7 @@ function renderIncontro() {
     const s = b[k], sp = C.splitPts(s.pts);
     return `<div class="side-panel ${k}">
       <div class="nm">${k === 'aka' ? 'AKA' : 'SHIRO'} · ${esc(nameOf(m[k]))}</div><div class="club">${esc(clubOf(m[k]))}</div>
-      <div class="score-big">${sp.ippon} - ${sp.wazaari}</div><div class="score-lbl">IPPON - WAZA-ARI (${s.pts} wazaari)</div>
+      <div class="score-big">${s.pts}</div><div class="score-lbl">PUNTI · ${sp.ippon} ippon + ${sp.wazaari} waza-ari (ippon = 2 · waza-ari = 1)</div>
       <div class="btns"><button data-a="${k}:waza">+ Waza-ari</button><button data-a="${k}:ippon">+ Ippon</button></div>
       <div class="btns"><button data-a="${k}:minus">− 1 Waza-ari</button><button data-a="${k}:jogai">Jogai (${s.jogai})</button></div>
       <div class="btns"><button data-a="${k}:atenai">Atenai (${s.atenai})</button><button data-a="${k}:mubobi">Mubobi (${s.mubobi || 0})</button></div>

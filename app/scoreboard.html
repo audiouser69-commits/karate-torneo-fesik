@@ -125,7 +125,7 @@ function half(k, s, d) {
   const won = d.winner === k;
   return `<div class="half ${k} ${won ? 'won' : ''}">
     <div class="tag">${k === 'aka' ? 'AKA' : 'SHIRO'}</div><div class="name">${esc(s.name)}</div><div class="club">${esc(s.club)}</div>
-    <div class="score"><div class="num">${s.ippon}<small>IPPON</small></div><div class="dash">-</div><div class="num">${s.wazaari}<small>WAZA-ARI</small></div></div>
+    <div class="score"><div class="num">${s.pts}<small>PUNTI</small></div></div>
     <div class="pens"><span class="pen ${s.atenai ? 'on' : ''}">ATENAI</span><span class="pen ${s.chui ? 'on' : ''}">CHUI</span><span class="pen ${s.jogai ? 'on' : ''}">JOGAI${dots(s.jogai, 4)}</span><span class="pen hs ${s.hansoku || s.kiken ? 'on' : ''}">${s.kiken ? 'KIKEN' : 'HANSOKU'}</span></div>
   </div>`;
 }
@@ -145,7 +145,7 @@ function render(d) {
     const side = (k, s) => `<div class="side ${k} ${d.winner === k ? 'won' : ''}">
         <div class="tag">${k === 'aka' ? 'AKA' : 'SHIRO'}</div><div class="name">${esc(s.name)}</div><div class="club">${esc(s.club)}</div>
         <div class="kps">${pen('JOGAI', s.jogai, k === 'shiro')}${pen('ATENAI', s.atenai, k === 'shiro')}${pen('MUBOBI', s.mubobi, k === 'shiro')}</div>
-        <div class="score">${s.ippon}<small class="${s.wazaari ? 'on' : ''}">+ WAZA-ARI</small></div></div>`;
+        <div class="score">${s.pts}</div></div>`;
     root.innerHTML = `<div class="kb-top"><span class="tat">TATAMI ${esc(d.tatami)}</span><span class="cat">KUMITE · ${esc(d.categoryShort || d.category || '')}${d.round ? ' <small>· ' + esc(d.round) + '</small>' : ''}</span><span class="num">${d.catNum != null ? esc(d.catNum) : ''}</span></div>
       <div class="kb">${side('aka', d.aka)}${side('shiro', d.shiro)}<div class="divider"></div><div class="dashbar"></div>
       ${d.winner ? `<div class="clockbox kwin"><div class="wt">${d.winner === 'draw' ? 'HIKIWAKE' : 'VINCE ' + (d.winner === 'aka' ? 'AKA' : 'SHIRO')}</div><div class="phase">${esc(d.decision || '')} · ${fmt(t)}</div></div>`
